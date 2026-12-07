@@ -1,0 +1,9 @@
+[project]
+name = "CHANGE-ME"
+version = "0.1.0"
+description = "Utility scripts for this repo (e.g. deterministic table calculations)."
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.uv]
+package = false

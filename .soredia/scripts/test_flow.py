@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""End-to-end test of the template's own workflow: create a project from a clone, update it, contribute back, and the
+guards. It needs git and uv, takes about a minute, and runs only in the template repo (the one with new_project.py).
+
+Run with: uv run .soredia/scripts/test_flow.py        (commit your changes first: the test clones what is committed)
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ENV = {**os.environ, "NO_OPEN": "1", "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "t@example.com"}
+
+
+def run(*cmd, cwd=None, stdin=None, check=True):
+    r = subprocess.run(cmd, cwd=cwd, env=ENV, input=stdin, capture_output=True, text=True, encoding="utf-8")
+    if check and r.returncode:
+        raise AssertionError(f"{' '.join(cmd)} failed in {cwd}:\n{r.stdout}\n{r.stderr}")
+    return r
+
+
+def git(*args, cwd):
+    return run("git", *args, cwd=cwd).stdout
+
+
+@unittest.skipUnless((ROOT / "new_project.py").is_file() and shutil.which("git") and shutil.which("uv"), "needs the template repo, git and uv")
+class TestTemplateFlow(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp())
+        cls.hub = cls.tmp / "hub.git"
+        git("clone", "-q", "--bare", str(ROOT), str(cls.hub), cwd=cls.tmp)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def clone(self, name):
+        git("clone", "-q", str(self.hub), name, cwd=self.tmp)
+        return self.tmp / name
+
+    def convert(self, clone, answer="y\n"):
+        return run(sys.executable, "new_project.py", cwd=clone, stdin=answer, check=False)
+
+    def test_guards_refuse_unsafe_clones(self):
+        selfish = self.clone("selfish")
+        git("remote", "set-url", "origin", str(selfish), cwd=selfish)
+        self.assertIn("own repository", self.convert(selfish).stderr)
+        dirty = self.clone("dirty"); (dirty / "README.md").write_text("changed\n")
+        self.assertIn("uncommitted", self.convert(dirty).stderr)
+        ahead = self.clone("ahead"); git("commit", "-q", "--allow-empty", "-m", "local", cwd=ahead)
+        self.assertIn("nowhere else", self.convert(ahead).stderr)
+        declined = self.clone("declined")
+        self.assertIn("Nothing changed", self.convert(declined, answer="n\n").stderr)
+        self.assertTrue((declined / "new_project.py").exists())   # nothing was touched
+
+    def test_create_update_contribute(self):
+        proj = self.clone("my-project")
+        r = self.convert(proj)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        top = {p.name for p in proj.iterdir()}
+        self.assertTrue({".soredia", "AGENTS.md", "CLAUDE.md", "PROJECT.md"} <= top)
+        self.assertTrue((proj / ".soredia" / "upstream").is_file())               # the pin lives in the kit
+        self.assertFalse({"new_project.py", "README.md"} & top)   # the template's own root files are gone
+        self.assertEqual(len(git("log", "--oneline", cwd=proj).split("\n")) - 1, 1)
+        self.assertGreater(len(git("log", "--oneline", "upstream/master", cwd=proj).split("\n")), 5)   # upstream history kept, apart
+        self.assertEqual(git("config", "core.hooksPath", cwd=proj).strip(), ".soredia/githooks")
+
+        # the template moves on upstream: a .soredia/ change, a root change and a tag
+        up = self.clone("up")
+        target = up / ".soredia" / "commands" / "consistency.md"
+        target.write_text(target.read_text() + "upstream line\n")
+        git("commit", "-q", "-am", "upstream edit", cwd=up)
+        (up / "README.md").write_text("tweak\n"); git("commit", "-q", "-am", "root tweak", cwd=up)
+        git("tag", "v9", cwd=up); git("push", "-q", "origin", "master", "v9", cwd=up)
+
+        # a local edit in the project (committed through the real pre-commit hook), then update: both survive
+        agents = proj / ".soredia" / "AGENTS.md"
+        agents.write_text(agents.read_text() + "my local rule\n")
+        git("add", "-A", cwd=proj); git("commit", "-q", "-m", "AGENTS: local rule", cwd=proj)
+        r = run("uv", "run", ".soredia/update.py", cwd=proj)
+        self.assertIn("Updated", r.stdout)
+        self.assertIn("upstream line", (proj / ".soredia" / "commands" / "consistency.md").read_text())
+        self.assertIn("my local rule", agents.read_text())
+        self.assertEqual(git("tag", cwd=proj).strip(), "")                      # upstream tags never land in refs/tags
+        self.assertIn("refs/upstream-tags/v9", git("for-each-ref", "refs/upstream-tags", cwd=proj))
+        self.assertIn("Already at", run("uv", "run", ".soredia/update.py", "v9", cwd=proj).stdout)
+
+        # contribute: only the .soredia/ commit goes up, with its message, as a branch
+        r = run("uv", "run", ".soredia/contribute.py", cwd=proj)
+        self.assertIn("Pushed 1 commit", r.stdout)
+        branch = git("branch", "--list", "contrib/*", cwd=self.hub).strip()
+        self.assertTrue(branch)
+        self.assertIn("AGENTS: local rule", git("log", "--format=%s", f"master..{branch}", cwd=self.hub))
+        self.assertIn("No new commits", run("uv", "run", ".soredia/contribute.py", cwd=proj).stdout)
+
+        # the guard: a commit touching both .soredia/ and project files is refused, and contribute refuses one that slipped through
+        agents.write_text(agents.read_text() + "another\n"); (proj / "notes.md").write_text("n\n")
+        git("add", "-A", cwd=proj)
+        refused = run("git", "commit", "-q", "-m", "mixed", cwd=proj, check=False)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("both .soredia/ and project files", refused.stdout + refused.stderr)
+        run("git", "commit", "-q", "--no-verify", "-m", "sneaky mixed", cwd=proj)
+        self.assertIn("Split it", run("uv", "run", ".soredia/contribute.py", cwd=proj, check=False).stderr)
+
+        # a teammate's clone of the project has no upstream remote until its first update
+        git("reset", "-q", "--hard", "HEAD~1", cwd=proj)
+        mate = self.tmp / "mate"; git("clone", "-q", str(proj), str(mate), cwd=self.tmp)
+        self.assertNotIn("upstream", git("remote", cwd=mate))
+        target.write_text(target.read_text() + "second upstream\n")
+        git("commit", "-q", "-am", "second upstream edit", cwd=up); git("push", "-q", "origin", "master", cwd=up)
+        self.assertIn("Updated", run("uv", "run", ".soredia/update.py", cwd=mate).stdout)
+        self.assertIn("upstream", git("remote", cwd=mate))
+
+
+if __name__ == "__main__":
+    unittest.main()

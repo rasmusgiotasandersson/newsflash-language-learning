@@ -1,0 +1,6 @@
+---
+description: Canonical working instructions for this repo
+alwaysApply: true
+---
+
+See [AGENTS.md](../../AGENTS.md) — that's the canonical, tool-agnostic source for how to work in this repo. This file exists only so Cursor's own rule discovery finds it too, since Cursor prefers its own format over AGENTS.md.

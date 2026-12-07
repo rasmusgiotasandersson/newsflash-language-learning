@@ -1,0 +1,6 @@
+.DS_Store
+.obsidian/
+__pycache__/
+.venv/
+Thumbs.db
+desktop.ini
