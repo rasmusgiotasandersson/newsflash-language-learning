@@ -1,0 +1,86 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect, useState } from 'react';
+import { Glossary } from './components/Glossary';
+import { PlacementTest } from './components/PlacementTest';
+import { Practice } from './components/Practice';
+import { Reader } from './components/Reader';
+import { SettingsView } from './components/SettingsView';
+import { getSettings, updateSettings } from './lib/db';
+import { languageName } from './lib/languages';
+
+type Tab = 'read' | 'practice' | 'glossary' | 'settings';
+const TABS: [Tab, string][] = [
+  ['read', 'Read'],
+  ['practice', 'Practise'],
+  ['glossary', 'Glossary'],
+  ['settings', 'Settings'],
+];
+
+export default function App() {
+  const settings = useLiveQuery(getSettings, []);
+  const [tab, setTab] = useState<Tab>('read');
+  const [placementLang, setPlacementLang] = useState<string | null>(null);
+
+  const ready = !!settings?.apiKey && !!settings.activeLearning;
+  useEffect(() => {
+    if (settings && !ready) setTab('settings');
+  }, [settings, ready]);
+
+  if (!settings) return null;
+
+  if (placementLang) {
+    return (
+      <div className="app">
+        <PlacementTest lang={placementLang} settings={settings} onDone={() => setPlacementLang(null)} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="app">
+      <header className="top">
+        <div className="brand">Language learning</div>
+        {ready && (
+          <div className="pair">
+            <select
+              aria-label="Language you are learning"
+              value={settings.activeLearning}
+              onChange={(e) => updateSettings({ activeLearning: e.target.value })}
+            >
+              {settings.learningLangs.map((l) => (
+                <option key={l} value={l}>
+                  {languageName(l)}
+                </option>
+              ))}
+            </select>
+            <span aria-hidden>→</span>
+            <select
+              aria-label="Language to translate into"
+              value={settings.activeKnown}
+              onChange={(e) => updateSettings({ activeKnown: e.target.value })}
+            >
+              {settings.knownLangs.map((l) => (
+                <option key={l} value={l}>
+                  {languageName(l)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <nav className="tabs">
+          {TABS.map(([id, label]) => (
+            <button key={id} className={tab === id ? 'active' : ''} disabled={!ready && id !== 'settings'} onClick={() => setTab(id)}>
+              {label}
+            </button>
+          ))}
+        </nav>
+      </header>
+      <main>
+        {tab === 'read' && ready && <Reader settings={settings} />}
+        {tab === 'practice' && ready && <Practice settings={settings} onPlacement={setPlacementLang} />}
+        {tab === 'glossary' && ready && <Glossary settings={settings} />}
+        {tab === 'settings' && <SettingsView settings={settings} ready={ready} onPlacement={setPlacementLang} />}
+      </main>
+    </div>
+  );
+}

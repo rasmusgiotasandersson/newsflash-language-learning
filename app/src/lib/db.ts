@@ -1,0 +1,157 @@
+/**
+ * The storage layer: all of the reader's data is read and written here, in the browser's own storage
+ * (IndexedDB). Keeping it in one place lets a sync service sit behind it later.
+ */
+import Dexie, { type Table } from 'dexie';
+import type { Card } from 'ts-fsrs';
+import type { ParaAnalysis } from './markup';
+
+export interface Paragraph {
+  kind: 'h' | 'p';
+  text: string;
+}
+
+export interface Analysis {
+  status: 'pending' | 'done' | 'error';
+  error?: string;
+  /** One entry per paragraph, null until that paragraph is translated. */
+  paras: (ParaAnalysis | null)[];
+}
+
+export interface Article {
+  id: string; // the article's URL
+  lang: string;
+  source: string;
+  url: string;
+  title: string;
+  /** paragraphs[0] is the title. */
+  paragraphs: Paragraph[];
+  fetchedAt: number;
+  /** Translations, by known-language code. */
+  analyses: Record<string, Analysis>;
+}
+
+export type ItemStatus = 'new' | 'learning' | 'known' | 'ignored';
+
+export interface Context {
+  articleId: string;
+  sentence: string;
+  start: number;
+  end: number;
+  /** How the unit was rendered in the translation, by known-language code. */
+  rendering: Record<string, string>;
+  at: number;
+}
+
+export interface Item {
+  key: string; // `${lang}|${lemma lowercased}`
+  lang: string;
+  lemma: string;
+  pos: string;
+  zipf: number;
+  /** Meaning in context, by known-language code. */
+  meanings: Record<string, string>;
+  contexts: Context[]; // newest first, at most MAX_CONTEXTS
+  encounters: number; // number of articles it appeared in
+  lookups: number; // times the reader tapped it while reading
+  firstSeen: number;
+  lastSeen: number;
+  status: ItemStatus;
+  card?: Card;
+  due?: number;
+  introducedAt?: number;
+}
+
+export interface Review {
+  id?: number;
+  key: string;
+  lang: string;
+  answer: string;
+  at: number;
+}
+
+export interface Placement {
+  /** Words at or above this Zipf frequency are assumed known. */
+  threshold: number;
+  testedAt: number;
+}
+
+export interface Settings {
+  apiKey: string;
+  model: string;
+  knownLangs: string[];
+  learningLangs: string[];
+  activeKnown: string;
+  activeLearning: string;
+  newPerDay: number;
+  placement: Record<string, Placement>;
+  spend: number; // dollars spent on OpenRouter, as it reports
+}
+
+export const MAX_CONTEXTS = 5;
+
+export const DEFAULT_SETTINGS: Settings = {
+  apiKey: '',
+  model: 'anthropic/claude-haiku-5.5',
+  knownLangs: ['en'],
+  learningLangs: [],
+  activeKnown: 'en',
+  activeLearning: '',
+  newPerDay: 15,
+  placement: {},
+  spend: 0,
+};
+
+class Database extends Dexie {
+  articles!: Table<Article, string>;
+  items!: Table<Item, string>;
+  reviews!: Table<Review, number>;
+  kv!: Table<{ key: string; value: unknown }, string>;
+
+  constructor() {
+    super('language-learning');
+    this.version(1).stores({
+      articles: 'id, lang, fetchedAt',
+      items: 'key, lang, [lang+status]',
+      reviews: '++id, key, lang, at',
+      kv: 'key',
+    });
+  }
+}
+
+export const db = new Database();
+
+export async function getSettings(): Promise<Settings> {
+  const row = await db.kv.get('settings');
+  return { ...DEFAULT_SETTINGS, ...((row?.value as Partial<Settings>) ?? {}) };
+}
+
+export async function updateSettings(patch: Partial<Settings> | ((s: Settings) => Partial<Settings>)): Promise<Settings> {
+  return db.transaction('rw', db.kv, async () => {
+    const current = await getSettings();
+    const next = { ...current, ...(typeof patch === 'function' ? patch(current) : patch) };
+    await db.kv.put({ key: 'settings', value: next });
+    return next;
+  });
+}
+
+/** Everything the reader owns, for export. */
+export async function exportData() {
+  return {
+    format: 'language-learning/1',
+    exportedAt: new Date().toISOString(),
+    settings: { ...(await getSettings()), apiKey: '' },
+    items: await db.items.toArray(),
+    reviews: await db.reviews.toArray(),
+  };
+}
+
+export async function importData(data: Awaited<ReturnType<typeof exportData>>) {
+  if (data?.format !== 'language-learning/1') throw new Error('Not an export from this app.');
+  await db.transaction('rw', db.items, db.reviews, db.kv, async () => {
+    const current = await getSettings();
+    await db.items.bulkPut(data.items);
+    await db.reviews.bulkPut(data.reviews);
+    await db.kv.put({ key: 'settings', value: { ...data.settings, apiKey: current.apiKey } });
+  });
+}
