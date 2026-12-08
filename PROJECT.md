@@ -4,14 +4,14 @@
 
 An app for learning a language by reading the news in it. Each time it is opened, it fetches the day's top story from a free news source of record in the language being learned and shows it side by side with a translation into a language the reader already knows. Hovering over a word or phrase lights it up together with the matching part of the translation, so an article the reader barely understands becomes readable, and they learn the language as they read.
 
-The purpose: to follow how world events are seen in other countries, beyond the reader's own Nordic and English-language media. And learning languages is fun.
+The purpose: to follow how world events are seen in other countries, beyond the media the reader usually follows. And learning languages is fun.
 
 The working name is `language-learning`. It can be renamed.
 
 ### What it does
 
 - **Daily article.** The top story of the day from a news source of record without a paywall, one source per language being learned.
-- **Side-by-side translation** into a known language the reader picks and can switch, such as English or Swedish.
+- **Side-by-side translation** into a known language the reader picks and can switch.
 - **Linked highlighting.** Hovering over a word or phrase in either text lights up the part of the other text that means the same. Phrases and idioms count as units, not only single words.
 - **Glossary.** Words and phrases met while reading go into a glossary. Each language being learned has its own.
 - **Flashcards with spaced repetition.** Spaced repetition means reviewing an item at growing intervals, each one set by how well it was remembered last time. Nothing is typed: the reader turns the card and rates themselves as didn't get it, barely got it, or got it, and that rating decides when the card comes back. Which card comes next follows best practice from memory research and teaching: the aim is to learn the most common words and phrases as fast as possible, until they truly stick. Each language being learned has its own practice.
