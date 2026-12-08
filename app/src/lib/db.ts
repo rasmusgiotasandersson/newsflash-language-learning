@@ -7,9 +7,13 @@ import type { Card } from 'ts-fsrs';
 import type { ParaAnalysis } from './markup';
 
 export interface Paragraph {
-  kind: 'h' | 'p';
+  /** h: headline or subheading; lead: the standfirst under the headline; byline: author line; p: body text. */
+  kind: 'h' | 'lead' | 'byline' | 'p';
   text: string;
 }
+
+/** Bylines are shown but not translated: they are mostly names. */
+export const needsTranslation = (p: Paragraph) => p.kind !== 'byline';
 
 export interface Analysis {
   status: 'pending' | 'done' | 'error';

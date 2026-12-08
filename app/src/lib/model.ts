@@ -25,6 +25,20 @@ export interface CompleteOptions {
   user: string;
   maxTokens?: number;
   signal?: AbortSignal;
+  /** Called with the whole answer so far, each time more of it streams in. */
+  onText?: (soFar: string) => void;
+}
+
+/** Reads a streamed response body, passing each decoded piece to `onChunk`. */
+async function readStream(res: Response, onChunk: (piece: string) => void) {
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    onChunk(decoder.decode(value, { stream: true }));
+  }
+  onChunk(decoder.decode());
 }
 
 /** A request that has not answered by then is abandoned with an error, instead of waiting forever. */
@@ -43,7 +57,8 @@ export async function complete(options: CompleteOptions): Promise<string> {
   }
 }
 
-async function completeClaudeCode({ system, user, signal }: CompleteOptions, model: string): Promise<string> {
+/** The local endpoint streams plain text; a NUL character introduces an error message instead. */
+async function completeClaudeCode({ system, user, signal, onText }: CompleteOptions, model: string): Promise<string> {
   if (!CLAUDE_CODE_AVAILABLE) throw new Error('Claude Code works only when the app runs locally. Pick OpenRouter in Settings.');
   const res = await fetch('/api/claude', {
     method: 'POST',
@@ -51,9 +66,19 @@ async function completeClaudeCode({ system, user, signal }: CompleteOptions, mod
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ system, user, model }),
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || typeof data.text !== 'string') throw new Error(data.error ?? `Claude Code failed (${res.status})`);
-  return data.text;
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error ?? `Claude Code failed (${res.status})`);
+  }
+  let text = '';
+  await readStream(res, (piece) => {
+    if (!piece) return;
+    text += piece;
+    if (!text.includes('\u0000')) onText?.(text);
+  });
+  const nul = text.indexOf('\u0000');
+  if (nul >= 0) throw new Error(`Claude Code: ${text.slice(nul + 1).trim() || 'failed'}`);
+  return text;
 }
 
 export interface ClaudeCodeStatus {
@@ -72,7 +97,7 @@ export async function claudeCodeStatus(): Promise<ClaudeCodeStatus> {
   }
 }
 
-async function completeOpenRouter({ system, user, maxTokens = 16000, signal }: CompleteOptions, model: string): Promise<string> {
+async function completeOpenRouter({ system, user, maxTokens = 16000, signal, onText }: CompleteOptions, model: string): Promise<string> {
   const key = await getApiKey();
   if (!key) throw new MissingKeyError();
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -88,6 +113,7 @@ async function completeOpenRouter({ system, user, maxTokens = 16000, signal }: C
       model,
       max_tokens: maxTokens,
       temperature: 0.2,
+      stream: true,
       // Translation needs no extended thinking, and thinking first delays every paragraph.
       reasoning: { enabled: false },
       usage: { include: true },
@@ -97,7 +123,7 @@ async function completeOpenRouter({ system, user, maxTokens = 16000, signal }: C
       ],
     }),
   });
-  if (!res.ok) {
+  if (!res.ok || !res.body) {
     let detail = await res.text();
     try {
       detail = JSON.parse(detail).error?.message ?? detail;
@@ -106,10 +132,36 @@ async function completeOpenRouter({ system, user, maxTokens = 16000, signal }: C
     }
     throw new Error(`OpenRouter ${res.status}: ${detail}`);
   }
-  const data = await res.json();
-  const cost = Number(data.usage?.cost);
-  if (Number.isFinite(cost) && cost > 0) await updateSettings((s) => ({ spend: s.spend + cost }));
-  const content = data.choices?.[0]?.message?.content;
-  if (typeof content !== 'string') throw new Error('OpenRouter returned no text.');
-  return content;
+  // Server-sent events: lines of "data: {json}", ending with "data: [DONE]"; lines starting ":" are comments.
+  let text = '';
+  let buffer = '';
+  let cost = 0;
+  let streamError: string | null = null;
+  await readStream(res, (piece) => {
+    buffer += piece;
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      if (!line.startsWith('data:')) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === '[DONE]') continue;
+      let data;
+      try {
+        data = JSON.parse(payload);
+      } catch {
+        continue;
+      }
+      if (data.error) streamError = data.error.message ?? JSON.stringify(data.error);
+      const delta = data.choices?.[0]?.delta?.content;
+      if (typeof delta === 'string' && delta) {
+        text += delta;
+        onText?.(text);
+      }
+      if (Number.isFinite(Number(data.usage?.cost))) cost = Number(data.usage.cost);
+    }
+  });
+  if (cost > 0) await updateSettings((s) => ({ spend: s.spend + cost }));
+  if (streamError) throw new Error(`OpenRouter: ${streamError}`);
+  if (!text) throw new Error('OpenRouter returned no text.');
+  return text;
 }

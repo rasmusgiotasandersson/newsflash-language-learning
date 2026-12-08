@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { db, type Article, type Settings } from '../lib/db';
+import { db, needsTranslation, type Article, type Settings } from '../lib/db';
 import { itemKey, recordLookup, setStatus } from '../lib/glossary';
 import { statusLabel } from '../lib/labels';
 import type { ParaAnalysis } from '../lib/markup';
@@ -33,8 +33,10 @@ export function Reader({ settings }: { settings: Settings }) {
       setError(null);
       try {
         const fetched = await fetchTopStory(lang, index);
-        if (!(await db.articles.get(fetched.url))) {
-          await db.articles.put({ ...fetched, id: fetched.url, lang, fetchedAt: Date.now(), analyses: {} });
+        // Keep an article that has a finished translation; refetch one that never finished.
+        const stored = await db.articles.get(fetched.url);
+        if (!stored || !Object.values(stored.analyses).some((a) => a.status === 'done')) {
+          await db.articles.put({ ...fetched, id: fetched.url, lang, fetchedAt: stored?.fetchedAt ?? Date.now(), analyses: {} });
         }
         setSelectedId(fetched.url);
         setStoryIndex(index);
@@ -137,15 +139,18 @@ function ArticleView({ article, known }: { article: Article; known: string }) {
         const para = analysis?.paras[i] ?? null;
         const lit = hl?.para === i ? hl.ids : [];
         return (
-          <div key={i} className={`row ${p.kind === 'h' ? 'heading' : ''} ${i === 0 ? 'title' : ''}`}>
+          <div key={i} className={`row ${i === 0 ? 'title' : p.kind === 'h' ? 'heading' : p.kind}`}>
             <div className="src" lang={article.lang}>
               {para ? <SourceText para={para} lit={lit} onHover={(ids) => hover(i, ids)} onLeave={leave} onPin={(ids) => pin(i, ids)} /> : p.text}
             </div>
             <div className="tgt" lang={known}>
               {para ? (
-                <TargetText para={para} lit={lit} onHover={(ids) => hover(i, ids)} onLeave={leave} onPin={(ids) => pin(i, ids)} />
+                <>
+                  <TargetText para={para} lit={lit} onHover={(ids) => hover(i, ids)} onLeave={leave} onPin={(ids) => pin(i, ids)} />
+                  {para.partial && <span className="cursor" />}
+                </>
               ) : (
-                <span className={`placeholder ${analysis?.status === 'error' ? 'stopped' : ''}`} />
+                needsTranslation(p) && <span className={`placeholder ${analysis?.status === 'error' ? 'stopped' : ''}`} />
               )}
             </div>
           </div>

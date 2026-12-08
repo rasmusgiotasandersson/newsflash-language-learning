@@ -1,55 +1,86 @@
 import { describe, expect, it } from 'vitest';
 import { initialStatus } from './glossary';
-import { contextOf, parseResponse, renderingOf, srcText } from './markup';
+import { contextOf, numbered, parseResponse, renderingOf, srcText, tokenize } from './markup';
 import { parseWords, Staircase, TRIALS } from './placement';
 import { newScore } from './scheduler';
 import { chunk } from './translate';
 
-// A real Claude Haiku 5.5 response to the translation prompt, shortened.
+const TEXT = 'Für die AfD tritt der Spitzenkandidat Ulrich Siegmund an. Die CDU hat sich kurzfristig entschlossen.';
+
+// The shape of a model response to the translation prompt, for that paragraph sent as "Für{1} die{2} ...".
 const RESPONSE = `@P3
-S: [Für|1] [die|2] [AfD|3] [tritt|4] [der|5] [Spitzenkandidat|6] [Ulrich Siegmund|7] [an|4]. [Die|8] [CDU|9] [hat|10] [sich|10] [kurzfristig|11] [entschlossen|10].
-T: [For the|1,2] [AfD|3], [the|5] [lead candidate|6] [Ulrich Siegmund|7] [is running|4]. [The|8] [CDU|9] [has decided|10] [at short notice|11].
+T: [For the|1,2] [AfD|3], [the|5] [lead candidate|6] [Ulrich Siegmund|7,8] [is running|4,9]. [The|10] [CDU|11] [has decided|12,13,15] [at short notice|14].
 G:
 1|für|prep|for|6.4
 2|die|det|the|6.9
 3|AfD|name|AfD (Alternative for Germany, a political party)|3.5
-4|antreten|verb|to stand, to run (as a candidate)|3.9
+4,9|antreten|verb|to stand, to run (as a candidate)|3.9
 5|der|det|the|7.0
 6|der Spitzenkandidat|noun|lead candidate, top candidate|2.6
-7|Ulrich Siegmund|name|Ulrich Siegmund (AfD politician)|1.5
-8|die|det|the|6.9
-9|CDU|name|CDU (Christian Democratic Union)|3.8
-10|sich entschließen|verb|to decide, to resolve (reflexive)|4.3
-11|kurzfristig|adv|at short notice|3.5
+7,8|Ulrich Siegmund|name|Ulrich Siegmund (AfD politician)|1.5
+10|die|det|the|6.9
+11|CDU|name|CDU (Christian Democratic Union)|3.8
+12,13,15|sich entschließen|verb|to decide, to resolve (reflexive)|4.3
+14|kurzfristig|adv|at short notice|3.5
 `;
 
-describe('parseResponse', () => {
-  const para = parseResponse(RESPONSE).get(3)!;
+describe('tokenize', () => {
+  it('numbers words and leaves punctuation unnumbered', () => {
+    const t = tokenize(TEXT, 'de');
+    expect(numbered(t).startsWith('Für{1} die{2} AfD{3} tritt{4}')).toBe(true);
+    expect(numbered(t)).toContain('an{9}. Die{10}');
+  });
+});
 
-  it('reproduces the source text', () => {
-    expect(srcText(para.src)).toBe(
-      'Für die AfD tritt der Spitzenkandidat Ulrich Siegmund an. Die CDU hat sich kurzfristig entschlossen.',
-    );
+describe('parseResponse', () => {
+  const tokens = new Map([[3, tokenize(TEXT, 'de')]]);
+  const para = parseResponse(RESPONSE, tokens).get(3)!;
+
+  it('shows the original text, never a copy by the model', () => {
+    expect(srcText(para.src)).toBe(TEXT);
   });
 
-  it('links split units and multi-source target units', () => {
+  it('links split units and multi-word target units', () => {
     expect(para.src.filter((s) => s.u === 4).map((s) => s.t)).toEqual(['tritt', 'an']);
     expect(para.tgt[0]).toEqual({ t: 'For the', u: [1, 2] });
-    expect(renderingOf(para.tgt, 10)).toBe('has decided');
+    expect(renderingOf(para.tgt, 12)).toBe('has decided');
+    expect(para.partial).toBeUndefined();
   });
 
-  it('reads glossary lines', () => {
-    expect(para.gloss[10]).toEqual({ lemma: 'sich entschließen', pos: 'verb', meaning: 'to decide, to resolve (reflexive)', zipf: 4.3 });
+  it('reads glossary lines, keyed by the first word of the unit', () => {
+    expect(para.gloss[12]).toEqual({ lemma: 'sich entschließen', pos: 'verb', meaning: 'to decide, to resolve (reflexive)', zipf: 4.3 });
   });
 
   it('finds the sentence around a unit', () => {
-    const c = contextOf(para.src, 10);
+    const c = contextOf(para.src, 12);
     expect(c.sentence).toBe('Die CDU hat sich kurzfristig entschlossen.');
     expect(c.sentence.slice(c.start, c.end)).toBe('hat sich kurzfristig entschlossen');
   });
 
-  it('skips paragraphs without S and T', () => {
-    expect(parseResponse('@P1\nG:\n1|und|conj|and|7').size).toBe(0);
+  it('holds back an unfinished unit while streaming', () => {
+    const cut = RESPONSE.slice(0, RESPONSE.indexOf('[is running') + 6);
+    const partial = parseResponse(cut, tokens, false).get(3)!;
+    expect(partial.partial).toBe(true);
+    expect(partial.tgt.map((s) => s.t).join('')).toBe('For the AfD, the lead candidate Ulrich Siegmund ');
+    expect(srcText(partial.src)).toBe(TEXT);
+  });
+
+  it('gives punctuation inside a unit to that unit, and drops wrapping quotes', () => {
+    const t = new Map([[0, tokenize('In Sachsen-Anhalt', 'de')]]);
+    const p = parseResponse('@P0\nT: "[In|1] [Saxony-Anhalt|2,3]"\nG:\n1|in|prep|in|7\n2,3|Sachsen-Anhalt|name|Saxony-Anhalt|3', t).get(0)!;
+    expect(p.src.filter((s) => s.u === 2).map((s) => s.t)).toEqual(['Sachsen', '-', 'Anhalt']);
+    expect(p.tgt.map((s) => s.t).join('')).toBe('In Saxony-Anhalt');
+  });
+
+  it('accepts numbers copied into the translation in the source style', () => {
+    const p = parseResponse('@P3\nT: [For the{1} AfD{3}], the lead candidate{6} [is running|4,9].\nG:\n4,9|antreten|verb|to run|3.9', tokens).get(3)!;
+    expect(p.tgt.map((s) => s.t).join('')).toBe('For the AfD, the lead candidate is running.');
+    expect(p.tgt[0]).toEqual({ t: 'For the AfD', u: [1, 3] });
+    expect(p.tgt.find((s) => s.t === 'candidate')?.u).toEqual([6]);
+  });
+
+  it('skips paragraphs without a translation', () => {
+    expect(parseResponse('@P3\nG:\n1|für|prep|for|6.4', tokens).size).toBe(0);
   });
 });
 

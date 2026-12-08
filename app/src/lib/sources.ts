@@ -47,7 +47,18 @@ const tagesschau: Source = {
       if (c.type !== 'text' && c.type !== 'headline') continue;
       const text = htmlToText(c.value);
       // Skip video captions such as "tagesschau 24 | Nachrichten | 08.12.2026 | 09:00 Uhr".
-      if (text && !/\|\s*\d{2}\.\d{2}\.\d{4}/.test(text)) paragraphs.push({ kind: c.type === 'headline' ? 'h' : 'p', text });
+      if (!text || /\|\s*\d{2}\.\d{2}\.\d{4}/.test(text)) continue;
+      const value: string = c.value.trim();
+      // The lead is the first text block, set in bold; a byline is a whole block in italics starting "Von".
+      const kind: Paragraph['kind'] =
+        c.type === 'headline'
+          ? 'h'
+          : paragraphs.length === 1 && value.startsWith('<strong>')
+            ? 'lead'
+            : /^<em>\s*Von\s/.test(value) && value.endsWith('</em>')
+              ? 'byline'
+              : 'p';
+      paragraphs.push({ kind, text });
     }
     return { source: this.name, url: n.detailsweb ?? n.shareURL, title: clean(n.title), paragraphs };
   },
@@ -80,7 +91,10 @@ const franceinfo: Source = {
     const title = clean(doc.querySelector('h1')?.textContent ?? item.querySelector('title')?.textContent ?? '');
     // The standfirst (.c-chapo) and the body's own paragraphs and subheadings; embedded cards are skipped.
     let body: Paragraph[] = [...doc.querySelectorAll('.c-chapo, .c-body > p, .c-body > h2, .c-body > h3')]
-      .map((el) => ({ kind: el.tagName === 'P' ? ('p' as const) : ('h' as const), text: clean(el.textContent ?? '') }))
+      .map((el) => ({
+        kind: el.classList.contains('c-chapo') ? ('lead' as const) : el.tagName === 'P' ? ('p' as const) : ('h' as const),
+        text: clean(el.textContent ?? ''),
+      }))
       .filter((p) => p.text.length > 1);
     if (body.length < 2) body = readabilityParagraphs(doc, url);
     if (!body.length) throw new Error('Could not read the article page.');

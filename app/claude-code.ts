@@ -47,26 +47,74 @@ async function status(): Promise<{ available: boolean; loggedIn: boolean; detail
   }
 }
 
-async function complete(system: string, user: string, model: string): Promise<string> {
+/**
+ * Runs one request and streams the answer's text to `res` as it arrives. A NUL character followed by a
+ * message signals an error, since the response has already begun by then.
+ */
+function streamCompletion(system: string, user: string, model: string, res: ServerResponse) {
   const args = [
     '-p',
     '--system-prompt', system,
     '--model', MODELS.has(model) ? model : 'haiku',
     '--tools', '', // no tools: article text is untrusted, so the model must not be able to act on it
-    '--output-format', 'json',
+    // Thinking first multiplies the time to answer many times over, and translation doesn't need it.
+    '--settings', JSON.stringify({ alwaysThinkingEnabled: false }),
+    '--effort', 'low',
+    '--output-format', 'stream-json',
+    '--verbose',
+    '--include-partial-messages',
     '--no-session-persistence',
     '--strict-mcp-config',
     '--disable-slash-commands',
   ];
-  const { stdout, stderr, code } = await run(args, user);
-  let result: { is_error?: boolean; result?: string };
-  try {
-    result = JSON.parse(stdout);
-  } catch {
-    throw new Error(`Claude Code exited with ${code}: ${(stderr || stdout).slice(0, 500)}`);
-  }
-  if (result.is_error || typeof result.result !== 'string') throw new Error(`Claude Code: ${result.result ?? 'no result'}`);
-  return result.result;
+  const child = spawn('claude', args, { cwd: cwd(), env: process.env });
+  const timer = setTimeout(() => child.kill(), TIMEOUT_MS);
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache');
+
+  let buffer = '';
+  let stderr = '';
+  let finished = false;
+  const fail = (message: string) => {
+    if (finished) return;
+    finished = true;
+    res.end(`\u0000${message}`);
+  };
+  child.stdout.on('data', (d) => {
+    buffer += d;
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      let e;
+      try {
+        e = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (e.type === 'stream_event' && e.event?.type === 'content_block_delta' && e.event.delta?.type === 'text_delta') {
+        if (!finished) res.write(e.event.delta.text);
+      } else if (e.type === 'result') {
+        if (e.is_error) fail(String(e.result ?? 'Claude Code failed'));
+        else if (!finished) {
+          finished = true;
+          res.end();
+        }
+      }
+    }
+  });
+  child.stderr.on('data', (d) => (stderr += d));
+  child.on('error', (e) => fail(e.message));
+  child.on('close', (code) => {
+    clearTimeout(timer);
+    fail(`Claude Code exited with ${code}${stderr ? `: ${stderr.slice(0, 300)}` : ''}`);
+  });
+  // Stop the work if the page goes away. (The request's own 'close' fires as soon as its body is read.)
+  res.on('close', () => {
+    if (!finished) child.kill();
+  });
+  child.stdin.end(user);
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -100,7 +148,7 @@ export function claudeCode(): Plugin {
           }
           const { system, user, model } = JSON.parse(await readBody(req));
           if (typeof system !== 'string' || typeof user !== 'string') return send(res, 400, { error: 'system and user are required' });
-          send(res, 200, { text: await complete(system, user, String(model ?? 'haiku')) });
+          streamCompletion(system, user, String(model ?? 'haiku'), res);
         } catch (e) {
           send(res, 500, { error: e instanceof Error ? e.message : String(e) });
         }

@@ -192,10 +192,41 @@ button.link {
   color: var(--muted);
 }
 
+/* Headline (title), lead, subheadings, byline and body text each read differently. */
+
 .row.heading .src,
 .row.heading .tgt {
   font-weight: 700;
   margin-top: 0.6rem;
+}
+
+.row.lead .src,
+.row.lead .tgt {
+  font-size: 1.25rem;
+  line-height: 1.55;
+  font-weight: 600;
+}
+
+.row.lead {
+  margin-bottom: 1.5rem;
+}
+
+.row.byline .src {
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.cursor {
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 0.15em;
+  vertical-align: -0.1em;
+  background: var(--accent);
+  opacity: 0.6;
+  animation: pulse 1s ease-in-out infinite;
 }
 
 .row.title .src,
@@ -487,6 +518,14 @@ button.good {
 
   .row.title .tgt {
     font-size: 1.1rem;
+  }
+
+  .row.lead .src {
+    font-size: 1.12rem;
+  }
+
+  .row.lead .tgt {
+    font-size: 1rem;
   }
 
   .entries li {
