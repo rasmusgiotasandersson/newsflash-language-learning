@@ -1,11 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { db, needsTranslation, type Article, type Settings } from '../lib/db';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { db, needsTranslation, updateSettings, type Article, type Settings } from '../lib/db';
 import { itemKey, recordLookup, setStatus } from '../lib/glossary';
 import { statusLabel } from '../lib/labels';
+import { languageName } from '../lib/languages';
 import type { ParaAnalysis } from '../lib/markup';
 import { fetchTopStory } from '../lib/sources';
+import { sentences, speak, stop, useVoice } from '../lib/speech';
 import { analyzeArticle, FORMAT } from '../lib/translate';
+import { Pronunciation, SpeakerIcon } from './Speak';
 
 interface Highlight {
   para: number;
@@ -90,13 +93,21 @@ export function Reader({ settings }: { settings: Settings }) {
         {busy && <span className="muted">Fetching…</span>}
       </div>
       {error && <p className="error">{error}</p>}
-      {article && <ArticleView article={article} known={known} />}
+      {article && <ArticleView article={article} known={known} rate={settings.speechRate} />}
     </div>
   );
 }
 
-function ArticleView({ article, known }: { article: Article; known: string }) {
+/** A stretch of a paragraph being read aloud. */
+interface Span {
+  para: number;
+  start: number;
+  end: number;
+}
+
+function ArticleView({ article, known, rate }: { article: Article; known: string; rate: number }) {
   const [hl, setHl] = useState<Highlight | null>(null);
+  const [reading, setReading] = useState<Span | null>(null);
   const analysis = article.analyses[known];
   const done = analysis?.paras.filter(Boolean).length ?? 0;
 
@@ -119,6 +130,7 @@ function ArticleView({ article, known }: { article: Article; known: string }) {
         <a href={article.url} target="_blank" rel="noreferrer">
           {article.source}
         </a>
+        <ReadAloud article={article} rate={rate} onSentence={setReading} />
         {analysis?.status === 'pending' && (
           <span className="muted">
             {' '}
@@ -138,10 +150,21 @@ function ArticleView({ article, known }: { article: Article; known: string }) {
       {article.paragraphs.map((p, i) => {
         const para = analysis?.paras[i] ?? null;
         const lit = hl?.para === i ? hl.ids : [];
+        const read = reading?.para === i ? reading : null;
         return (
-          <div key={i} className={`row ${i === 0 ? 'title' : p.kind === 'h' ? 'heading' : p.kind}`}>
+          <div key={i} data-para={i} className={`row ${i === 0 ? 'title' : p.kind === 'h' ? 'heading' : p.kind}`}>
             <div className="src" lang={article.lang}>
-              {para ? <SourceText para={para} lit={lit} onHover={(ids) => hover(i, ids)} onLeave={leave} onPin={(ids) => pin(i, ids)} /> : p.text}
+              {para ? (
+                <SourceText para={para} lit={lit} reading={read} onHover={(ids) => hover(i, ids)} onLeave={leave} onPin={(ids) => pin(i, ids)} />
+              ) : read ? (
+                <>
+                  {p.text.slice(0, read.start)}
+                  <span className="reading">{p.text.slice(read.start, read.end)}</span>
+                  {p.text.slice(read.end)}
+                </>
+              ) : (
+                p.text
+              )}
             </div>
             <div className="tgt" lang={known}>
               {para ? (
@@ -157,7 +180,7 @@ function ArticleView({ article, known }: { article: Article; known: string }) {
         );
       })}
       {hl && analysis?.paras[hl.para] && (
-        <InfoBar lang={article.lang} para={analysis.paras[hl.para]!} ids={hl.ids} pinned={hl.pinned} onClose={() => setHl(null)} />
+        <InfoBar lang={article.lang} para={analysis.paras[hl.para]!} ids={hl.ids} pinned={hl.pinned} rate={rate} onClose={() => setHl(null)} />
       )}
     </article>
   );
@@ -174,32 +197,133 @@ function Elapsed({ since }: { since?: number }) {
   return <> · {Math.max(0, Math.round((now - since) / 1000))} s</>;
 }
 
+const SPEEDS = [0.5, 0.75, 1, 1.25];
+
+/**
+ * Reads the article aloud with the device's voice, a sentence at a time, lighting up the sentence being
+ * read. Pausing stops the sentence and resuming starts it again; the speed is kept in settings.
+ */
+function ReadAloud({ article, rate, onSentence }: { article: Article; rate: number; onSentence: (s: Span | null) => void }) {
+  const voice = useVoice(article.lang);
+  const list = useMemo(
+    () => article.paragraphs.flatMap((p, para) => (p.kind === 'byline' ? [] : sentences(p.text, article.lang).map((s) => ({ ...s, para })))),
+    [article],
+  );
+  const [pos, setPos] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+
+  const play = useCallback(
+    function play(i: number, speed = rate) {
+      if (!voice || i >= list.length) {
+        setPos(null);
+        setPlaying(false);
+        return;
+      }
+      speak(
+        list[i].text,
+        voice,
+        speed,
+        () => play(i + 1, speed),
+        () => setPlaying(false),
+      );
+      setPos(i);
+      setPlaying(true);
+    },
+    [voice, list, rate],
+  );
+
+  useEffect(() => () => stop(), [article.id]);
+
+  useEffect(() => {
+    const s = pos === null ? null : list[pos];
+    onSentence(s ? { para: s.para, start: s.start, end: s.end } : null);
+    if (s) document.querySelector(`[data-para="${s.para}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [pos, list, onSentence]);
+
+  if (!voice) return <span className="muted">No {languageName(article.lang)} voice on this device for reading aloud</span>;
+  return (
+    <span className="player">
+      {playing ? (
+        <button
+          onClick={() => {
+            stop();
+            setPlaying(false);
+          }}
+        >
+          Pause
+        </button>
+      ) : (
+        <button onClick={() => play(pos ?? 0)}>
+          <SpeakerIcon /> {pos === null ? 'Read aloud' : 'Resume'}
+        </button>
+      )}
+      {pos !== null && (
+        <button
+          onClick={() => {
+            stop();
+            setPlaying(false);
+            setPos(null);
+          }}
+        >
+          Stop
+        </button>
+      )}
+      <select aria-label="Reading speed" value={rate} 
+        onChange={(e) => {
+          const speed = Number(e.target.value);
+          void updateSettings({ speechRate: speed });
+          // A new speed applies from the current sentence on.
+          if (playing && pos !== null) play(pos, speed);
+        }}
+      >
+        {SPEEDS.map((s) => (
+          <option key={s} value={s}>
+            {s}×
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
 interface TextProps {
   para: ParaAnalysis;
   lit: number[];
+  /** The sentence being read aloud, as offsets in the paragraph. */
+  reading?: Span | null;
   onHover: (ids: number[]) => void;
   onLeave: () => void;
   onPin: (ids: number[]) => void;
 }
 
-function SourceText({ para, lit, onHover, onLeave, onPin }: TextProps) {
+function SourceText({ para, lit, reading, onHover, onLeave, onPin }: TextProps) {
+  const starts = [0];
+  for (const s of para.src) starts.push(starts.at(-1)! + s.t.length);
   return (
     <>
-      {para.src.map((s, k) =>
-        s.u === undefined ? (
-          s.t
+      {para.src.map((s, k) => {
+        const start = starts[k];
+        const read = reading && start < reading.end && start + s.t.length > reading.start ? 'reading' : '';
+        return s.u === undefined ? (
+          read ? (
+            <span key={k} className={read}>
+              {s.t}
+            </span>
+          ) : (
+            s.t
+          )
         ) : (
           <span
             key={k}
-            className={`unit ${lit.includes(s.u) ? 'lit' : ''}`}
+            className={`unit ${lit.includes(s.u) ? 'lit' : ''} ${read}`}
             onMouseEnter={() => onHover([s.u!])}
             onMouseLeave={onLeave}
             onClick={() => onPin([s.u!])}
           >
             {s.t}
           </span>
-        ),
-      )}
+        );
+      })}
     </>
   );
 }
@@ -226,7 +350,21 @@ function TargetText({ para, lit, onHover, onLeave, onPin }: TextProps) {
   );
 }
 
-function InfoBar({ lang, para, ids, pinned, onClose }: { lang: string; para: ParaAnalysis; ids: number[]; pinned: boolean; onClose: () => void }) {
+function InfoBar({
+  lang,
+  para,
+  ids,
+  pinned,
+  rate,
+  onClose,
+}: {
+  lang: string;
+  para: ParaAnalysis;
+  ids: number[];
+  pinned: boolean;
+  rate: number;
+  onClose: () => void;
+}) {
   const lines = ids.map((id) => para.gloss[id]).filter((g, i, all) => g && all.findIndex((x) => x?.lemma === g.lemma) === i);
   const keys = lines.map((g) => itemKey(lang, g!.lemma));
   const items = useLiveQuery(() => db.items.bulkGet(keys), [keys.join()]);
@@ -238,7 +376,8 @@ function InfoBar({ lang, para, ids, pinned, onClose }: { lang: string; para: Par
         return (
           <div key={g!.lemma} className="gloss">
             <div>
-              <strong lang={lang}>{g!.lemma}</strong> <span className="muted">{g!.pos}</span> — {g!.meaning}
+              <strong lang={lang}>{g!.lemma}</strong> <Pronunciation text={g!.lemma} ipa={g!.ipa ?? item?.ipa} lang={lang} rate={rate} />{' '}
+              <span className="muted">{g!.pos}</span> — {g!.meaning}
             </div>
             {item && item.status !== 'ignored' && (
               <div className="actions">

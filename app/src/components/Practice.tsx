@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Item, Settings } from '../lib/db';
 import { languageName } from '../lib/languages';
 import { answer, nextCard, queueState, type Answer } from '../lib/scheduler';
+import { Pronunciation } from './Speak';
 
 const ANSWERS: [Answer, string][] = [
   ['again', "Didn't get it"],
@@ -81,6 +82,9 @@ export function Practice({ settings, onPlacement }: { settings: Settings; onPlac
         <div className="card" onClick={() => !flipped && setFlipped(true)}>
           <div className="lemma" lang={lang}>
             {card.lemma}
+          </div>
+          <div className="pronunciation">
+            <Pronunciation text={card.lemma} ipa={card.ipa} lang={lang} rate={settings.speechRate} />
           </div>
           <div className="muted">{card.pos}</div>
           {card.contexts[0] && <ContextSentence item={card} lang={lang} />}

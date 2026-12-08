@@ -6,11 +6,12 @@
  *   @P3
  *   T: [The|1] [CDU|2] [has decided|3,4,6] ...
  *   G:
- *   hat{3} sich{4} entschlossen{6}|sich entschließen|verb|to decide|4.3
+ *   hat{3} sich{4} entschlossen{6}|sich entschließen|verb|to decide|4.3|/zɪç ɛntˈʃliːsn̩/
  *
  * T is the translation, each unit listing the source word numbers it renders. Each G line groups source
  * words into one unit (a word, or an expression, possibly split across the sentence) and gives its lemma,
- * part of speech, meaning in context and estimated Zipf frequency. A unit is known by its first word number.
+ * part of speech, meaning in context, estimated Zipf frequency and the lemma's pronunciation in IPA
+ * (the International Phonetic Alphabet). Lines from before the pronunciation was added end at the frequency. A unit is known by its first word number.
  *
  * Models lose count in long paragraphs, so each G line copies its words along with their numbers, and the
  * app checks every number against the word it should point at (see resolveWords).
@@ -37,6 +38,8 @@ export interface GlossLine {
   pos: string;
   meaning: string;
   zipf: number;
+  /** The lemma's pronunciation in IPA, between slashes. */
+  ipa?: string;
 }
 
 export interface ParaAnalysis {
@@ -124,13 +127,20 @@ export function parseTarget(
 
 export function parseGlossLine(line: string): { refs: WordRef[]; gloss: GlossLine } | null {
   const parts = line.split('|').map((s) => s.trim());
+  const ipa = parts.length >= 6 && /^[/[]/.test(parts.at(-1)!) ? parts.pop() : undefined;
   if (parts.length < 5) return null;
   const refs = parseRefs(parts[0]);
   if (!refs.length) return null;
   const zipf = Number(parts[parts.length - 1]);
   return {
     refs,
-    gloss: { lemma: parts[1], pos: parts[2].toLowerCase(), meaning: parts.slice(3, -1).join(' | '), zipf: Number.isFinite(zipf) ? zipf : 3 },
+    gloss: {
+      lemma: parts[1],
+      pos: parts[2].toLowerCase(),
+      meaning: parts.slice(3, -1).join(' | '),
+      zipf: Number.isFinite(zipf) ? zipf : 3,
+      ...(ipa && ipa.length > 2 ? { ipa } : {}),
+    },
   };
 }
 

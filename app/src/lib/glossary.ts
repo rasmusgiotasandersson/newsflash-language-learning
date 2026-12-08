@@ -46,6 +46,7 @@ export async function ingestParagraph(article: Article, para: ParaAnalysis, know
         status: initialStatus(g.pos, g.zipf, threshold),
       };
       if (!item.meanings[known] || redo) item.meanings[known] = g.meaning;
+      if (g.ipa && (!item.ipa || redo)) item.ipa = g.ipa;
       const sameArticle = item.contexts.find((c) => c.articleId === article.id);
       if (sameArticle) {
         if ((!sameArticle.rendering[known] || redo) && rendering) sameArticle.rendering[known] = rendering;

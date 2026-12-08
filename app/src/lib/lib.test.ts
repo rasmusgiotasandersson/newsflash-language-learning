@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { initialStatus } from './glossary';
 import { contextOf, numbered, parseResponse, renderingOf, srcText, tokenize } from './markup';
 import { parseWords, Staircase, TRIALS } from './placement';
+import { sentences } from './speech';
 import { newScore } from './scheduler';
 import { chunk } from './translate';
 
@@ -29,6 +30,25 @@ describe('tokenize', () => {
     const t = tokenize(TEXT, 'de');
     expect(numbered(t).startsWith('Für{1} die{2} AfD{3} tritt{4}')).toBe(true);
     expect(numbered(t)).toContain('an{9}. Die{10}');
+  });
+});
+
+describe('pronunciation', () => {
+  it('reads the IPA at the end of a gloss line, and lines without one', () => {
+    const tokens = new Map([[3, tokenize(TEXT, 'de')]]);
+    const withIpa = RESPONSE.replace('kurzfristig|adv|at short notice|3.5', 'kurzfristig|adv|at short notice|3.5|/ˈkʊʁt͡sˌfʁɪstɪç/');
+    const para = parseResponse(withIpa, tokens).get(3)!;
+    expect(para.gloss[14]).toMatchObject({ lemma: 'kurzfristig', meaning: 'at short notice', zipf: 3.5, ipa: '/ˈkʊʁt͡sˌfʁɪstɪç/' });
+    expect(para.gloss[1].ipa).toBeUndefined();
+    expect(para.gloss[1].zipf).toBe(6.4);
+  });
+});
+
+describe('reading aloud', () => {
+  it('splits a paragraph into sentences with their offsets', () => {
+    const s = sentences(TEXT, 'de');
+    expect(s.map((x) => x.text)).toEqual(['Für die AfD tritt der Spitzenkandidat Ulrich Siegmund an.', 'Die CDU hat sich kurzfristig entschlossen.']);
+    expect(TEXT.slice(s[1].start, s[1].end)).toBe(s[1].text);
   });
 });
 

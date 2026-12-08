@@ -57,6 +57,8 @@ export interface Item {
   lemma: string;
   pos: string;
   zipf: number;
+  /** Pronunciation in IPA, from items met since it was added. */
+  ipa?: string;
   /** Meaning in context, by known-language code. */
   meanings: Record<string, string>;
   contexts: Context[]; // newest first, at most MAX_CONTEXTS
@@ -100,6 +102,8 @@ export interface Settings {
   newPerDay: number;
   placement: Record<string, Placement>;
   spend: number; // dollars spent on OpenRouter, as it reports
+  /** Speed of speech, 1 being the voice's normal speed. */
+  speechRate: number;
 }
 
 export const MAX_CONTEXTS = 5;
@@ -116,6 +120,7 @@ export const DEFAULT_SETTINGS: Settings = {
   newPerDay: 15,
   placement: {},
   spend: 0,
+  speechRate: 1,
 };
 
 class Database extends Dexie {

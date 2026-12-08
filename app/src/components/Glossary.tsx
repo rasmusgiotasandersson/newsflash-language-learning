@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { db, type ItemStatus, type Settings } from '../lib/db';
 import { setStatus } from '../lib/glossary';
 import { statusLabel } from '../lib/labels';
+import { Pronunciation } from './Speak';
 
 type Filter = 'all' | ItemStatus;
 type Sort = 'recent' | 'common' | 'alpha';
@@ -54,7 +55,8 @@ export function Glossary({ settings }: { settings: Settings }) {
         {shown.slice(0, limit).map((i) => (
           <li key={i.key}>
             <div className="head">
-              <strong lang={lang}>{i.lemma}</strong> <span className="muted">{i.pos}</span>
+              <strong lang={lang}>{i.lemma}</strong> <Pronunciation text={i.lemma} ipa={i.ipa} lang={lang} rate={settings.speechRate} />{' '}
+              <span className="muted">{i.pos}</span>
             </div>
             <div className="meaning">{i.meanings[known] ?? Object.values(i.meanings)[0]}</div>
             <div className="side">

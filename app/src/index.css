@@ -262,6 +262,52 @@ button.link {
   opacity: 0.4;
 }
 
+/* Pronunciation and reading aloud */
+
+.ipa {
+  font-family: var(--sans);
+  font-size: 0.9em;
+  color: var(--muted);
+}
+
+button.speak {
+  border: none;
+  background: none;
+  padding: 0.1em 0.3em;
+  color: var(--accent);
+  vertical-align: -0.1em;
+  line-height: 1;
+}
+
+.pronunciation {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 1.6em;
+}
+
+.player {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0.6rem;
+}
+
+.player button,
+.player select {
+  padding: 0.2em 0.6em;
+}
+
+.player button svg {
+  vertical-align: -0.12em;
+}
+
+.reading {
+  background: var(--reading, rgb(255 210 80 / 0.28));
+  border-radius: 3px;
+}
+
 @keyframes pulse {
   50% {
     opacity: 0.4;

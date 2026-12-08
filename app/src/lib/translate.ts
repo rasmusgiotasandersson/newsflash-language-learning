@@ -46,13 +46,14 @@ Rules for T:
 - Words with no counterpart in the source may stand outside brackets.
 
 Rules for G: one line per unit of the source paragraph, and every source word in exactly one line.
-words|lemma|part of speech|meaning|frequency
+words|lemma|part of speech|meaning|frequency|pronunciation
 - words: the unit's words copied exactly as they appear in the input, each with its number, such as Landtag{2} or tritt{4} an{8}.
 - A unit is one word, or several words that together mean something their parts don't: an idiom, a fixed expression, a phrasal or reflexive verb, a separable verb, a compound tense, a name of several words. Its words may be apart in the sentence, as in tritt{4} ... an{8}.
 - lemma: the dictionary form in ${S}. Verbs in the infinitive (separable verbs joined), nouns in the singular with their definite article if ${S} has grammatical gender, expressions in their canonical form.
 - part of speech: noun, verb, adj, adv, prep, conj, pron, det, num, expr, or name (people, places, organisations).
 - meaning: a short ${T} gloss of the meaning in this context, dictionary style.
 - frequency: your estimate of how common the lemma is in general ${S}, on the Zipf scale from 1 (very rare) to 7 (the most common words), with one decimal.
+- pronunciation: the lemma's standard pronunciation in IPA, between slashes, as a dictionary gives it.
 
 Write the translation and every meaning in ${T}.
 
@@ -64,10 +65,10 @@ Output:
 @P0
 T: ${e.t}
 G:
-Die{1}|die|det|${e.the}|6.9
-CDU{2}|CDU|name|${e.cdu}|3.8
-hat{3} sich{4} entschlossen{6}|sich entschließen|verb|${e.decide}|4.3
-kurzfristig{5}|kurzfristig|adv|${e.short}|3.5
+Die{1}|die|det|${e.the}|6.9|/diː/
+CDU{2}|CDU|name|${e.cdu}|3.8|/tseːdeːˈʔuː/
+hat{3} sich{4} entschlossen{6}|sich entschließen|verb|${e.decide}|4.3|/zɪç ɛntˈʃliːsn̩/
+kurzfristig{5}|kurzfristig|adv|${e.short}|3.5|/ˈkʊʁt͡sˌfʁɪstɪç/
 
 A contraction such as im{4} is one word with one number: never split it into its parts. Braces appear only inside the units, never in the translated text. Write nothing else.`;
 }
