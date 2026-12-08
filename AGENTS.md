@@ -109,7 +109,18 @@ This works because some publishers let any web page fetch their content. Browser
 - **Allowed:** Tagesschau's data feed (full article text, as structured data), Deutsche Welle's feeds and article pages, franceinfo's feed and article pages, and OpenRouter.
 - **Not allowed:** RFI, France 24 and Le Monde.
 
-So sources are chosen from those that allow it, and a source that later stops allowing it drops out. An installed app wrapping the same code (for example with Capacitor or Tauri, which are not bound by those rules) can be added later for sources that don't allow it, without changing the rest.
+The app uses only sources that allow it, and a source that later stops allowing it drops out.
+
+### Possible later: a hosted version
+
+A freemium hosted version may come later: the same app run by the project, with the project's own OpenRouter key paying for translation for trial and paying users, so readers need no key of their own. Building it should add to the open-source app, not fork it. Three things in the open-source app keep that possible:
+
+- **Calls to the model go through one place**, where the key is looked up, so a key handed out by a hosted service can replace the reader's own.
+- **The reader's data is read and written through one storage layer**, so a sync service can sit behind it.
+- **Article text never needs a server.** OpenRouter can create keys programmatically with a spending limit on each (to verify). A hosted service could then give each user a limited key of their own, and the browser would keep calling OpenRouter directly. The project's server would handle accounts, payment and sync, and article text would still never pass through it.
+
+A hosted version also brings new work: accounts, payments, rate limits, privacy rules for personal data, and a fresh look at copyright and the sources' terms, which may treat commercial use differently from private use. Translation cost grows with every user and article, because one translation must not be shared between users (see Open source and copyright).
+
 
 ### Open questions
 
