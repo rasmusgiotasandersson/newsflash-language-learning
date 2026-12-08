@@ -6,6 +6,8 @@ Process rules — how to work here — live in the kit: [.soredia/AGENTS.md](.so
 
 Rules that apply to this project only and add to the kit's. Keep process in `.soredia/`; keep substance in `PROJECT.md` and its documents.
 
+- Write the project's documents for any reader of the app. The owner's own languages, media habits and other personal details are context for the agent and stay out of them.
+
 <!-- BEGIN GENERATED AGENT CONTEXT -->
 ## Preloaded project context
 ### .soredia/AGENTS.md
