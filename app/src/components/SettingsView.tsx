@@ -61,11 +61,11 @@ export function SettingsView({ settings, ready, onPlacement }: { settings: Setti
           <h2>Translation service</h2>
           <div className="checks">
             <label className="check">
-              <input type="radio" name="provider" checked={settings.provider === 'claude-code'} onChange={() => updateSettings({ provider: 'claude-code' })} />
+              <input type="radio" name="provider" checked={settings.provider === 'claude-code'} onChange={() => updateSettings({ provider: 'claude-code', providerChosen: true })} />
               Claude Code on this computer
             </label>
             <label className="check">
-              <input type="radio" name="provider" checked={settings.provider === 'openrouter'} onChange={() => updateSettings({ provider: 'openrouter' })} />
+              <input type="radio" name="provider" checked={settings.provider === 'openrouter'} onChange={() => updateSettings({ provider: 'openrouter', providerChosen: true })} />
               OpenRouter
             </label>
           </div>

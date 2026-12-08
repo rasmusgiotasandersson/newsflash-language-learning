@@ -98,6 +98,10 @@ button.link {
   padding: 0.75em 1em;
 }
 
+.notice.error-notice {
+  border-left-color: var(--again);
+}
+
 .app {
   max-width: 1200px;
   margin: 0 auto;

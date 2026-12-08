@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { db, type Article, type Settings } from '../lib/db';
 import { itemKey, recordLookup, setStatus } from '../lib/glossary';
 import { statusLabel } from '../lib/labels';
@@ -55,13 +55,17 @@ export function Reader({ settings }: { settings: Settings }) {
     void load(0);
   }, [lang, load]);
 
-  // Translate whatever is missing into the current known language.
+  // Translate whatever is missing into the current known language. After a failure, try again once when the
+  // translation settings change or the app is opened again; otherwise wait for Retry.
   const analysis = article?.analyses[known];
+  const config = [settings.provider, settings.apiKey, settings.model, settings.claudeModel].join('|');
+  const triedWith = useRef<string | null>(null);
   useEffect(() => {
-    if (!article) return;
-    if (analysis?.status === 'done' || analysis?.status === 'error') return;
+    if (!article || analysis?.status === 'done') return;
+    if (analysis?.status === 'error' && triedWith.current === `${article.id}|${known}|${config}`) return;
+    triedWith.current = `${article.id}|${known}|${config}`;
     void analyzeArticle(article.id, known);
-  }, [article?.id, known, analysis?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [article?.id, known, analysis?.status, config]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="reader">
@@ -119,15 +123,15 @@ function ArticleView({ article, known }: { article: Article; known: string }) {
             · translating {done}/{article.paragraphs.length}
           </span>
         )}
-        {analysis?.status === 'error' && (
-          <>
-            <span className="error"> · {analysis.error} </span>
-            <button className="link" onClick={() => analyzeArticle(article.id, known)}>
-              Retry
-            </button>
-          </>
-        )}
       </p>
+      {analysis?.status === 'error' && (
+        <p className="notice error-notice">
+          Translation failed: {analysis.error}{' '}
+          <button className="link" onClick={() => analyzeArticle(article.id, known)}>
+            Retry
+          </button>
+        </p>
+      )}
       {article.paragraphs.map((p, i) => {
         const para = analysis?.paras[i] ?? null;
         const lit = hl?.para === i ? hl.ids : [];

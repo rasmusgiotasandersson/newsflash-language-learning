@@ -79,6 +79,8 @@ export interface Placement {
 export interface Settings {
   /** Which service translates: OpenRouter on the reader's key, or Claude Code when running locally. */
   provider: 'openrouter' | 'claude-code';
+  /** Set once the reader picks a service. Until then, an OpenRouter key means OpenRouter. */
+  providerChosen?: boolean;
   apiKey: string;
   model: string;
   /** Claude Code model alias: haiku, sonnet or opus. */
@@ -129,7 +131,9 @@ export const db = new Database();
 
 export async function getSettings(): Promise<Settings> {
   const row = await db.kv.get('settings');
-  return { ...DEFAULT_SETTINGS, ...((row?.value as Partial<Settings>) ?? {}) };
+  const settings: Settings = { ...DEFAULT_SETTINGS, ...((row?.value as Partial<Settings>) ?? {}) };
+  if (!settings.providerChosen) settings.provider = __CLAUDE_CODE__ && !settings.apiKey.trim() ? 'claude-code' : 'openrouter';
+  return settings;
 }
 
 export async function updateSettings(patch: Partial<Settings> | ((s: Settings) => Partial<Settings>)): Promise<Settings> {
