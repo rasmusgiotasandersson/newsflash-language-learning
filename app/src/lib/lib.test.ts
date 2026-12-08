@@ -9,19 +9,19 @@ const TEXT = 'Für die AfD tritt der Spitzenkandidat Ulrich Siegmund an. Die CDU
 
 // The shape of a model response to the translation prompt, for that paragraph sent as "Für{1} die{2} ...".
 const RESPONSE = `@P3
-T: [For the|1,2] [AfD|3], [the|5] [lead candidate|6] [Ulrich Siegmund|7,8] [is running|4,9]. [The|10] [CDU|11] [has decided|12,13,15] [at short notice|14].
+T: [For the|Für{1} die{2}] [AfD|AfD{3}], [the|der{5}] [lead candidate|Spitzenkandidat{6}] [Ulrich Siegmund|Ulrich{7} Siegmund{8}] [is running|tritt{4} an{9}]. [The|Die{10}] [CDU|CDU{11}] [has decided|hat{12} sich{13} entschlossen{15}] [at short notice|kurzfristig{14}].
 G:
-1|für|prep|for|6.4
-2|die|det|the|6.9
-3|AfD|name|AfD (Alternative for Germany, a political party)|3.5
-4,9|antreten|verb|to stand, to run (as a candidate)|3.9
-5|der|det|the|7.0
-6|der Spitzenkandidat|noun|lead candidate, top candidate|2.6
-7,8|Ulrich Siegmund|name|Ulrich Siegmund (AfD politician)|1.5
-10|die|det|the|6.9
-11|CDU|name|CDU (Christian Democratic Union)|3.8
-12,13,15|sich entschließen|verb|to decide, to resolve (reflexive)|4.3
-14|kurzfristig|adv|at short notice|3.5
+Für{1}|für|prep|for|6.4
+die{2}|die|det|the|6.9
+AfD{3}|AfD|name|AfD (Alternative for Germany, a political party)|3.5
+tritt{4} an{9}|antreten|verb|to stand, to run (as a candidate)|3.9
+der{5}|der|det|the|7.0
+Spitzenkandidat{6}|der Spitzenkandidat|noun|lead candidate, top candidate|2.6
+Ulrich{7} Siegmund{8}|Ulrich Siegmund|name|Ulrich Siegmund (AfD politician)|1.5
+Die{10}|die|det|the|6.9
+CDU{11}|CDU|name|CDU (Christian Democratic Union)|3.8
+hat{12} sich{13} entschlossen{15}|sich entschließen|verb|to decide, to resolve (reflexive)|4.3
+kurzfristig{14}|kurzfristig|adv|at short notice|3.5
 `;
 
 describe('tokenize', () => {
@@ -67,20 +67,55 @@ describe('parseResponse', () => {
 
   it('gives punctuation inside a unit to that unit, and drops wrapping quotes', () => {
     const t = new Map([[0, tokenize('In Sachsen-Anhalt', 'de')]]);
-    const p = parseResponse('@P0\nT: "[In|1] [Saxony-Anhalt|2,3]"\nG:\n1|in|prep|in|7\n2,3|Sachsen-Anhalt|name|Saxony-Anhalt|3', t).get(0)!;
+    const p = parseResponse('@P0\nT: "[In|1] [Saxony-Anhalt|2,3]"\nG:\nIn{1}|in|prep|in|7\nSachsen{2} Anhalt{3}|Sachsen-Anhalt|name|Saxony-Anhalt|3', t).get(0)!;
     expect(p.src.filter((s) => s.u === 2).map((s) => s.t)).toEqual(['Sachsen', '-', 'Anhalt']);
     expect(p.tgt.map((s) => s.t).join('')).toBe('In Saxony-Anhalt');
   });
 
   it('accepts numbers copied into the translation in the source style', () => {
-    const p = parseResponse('@P3\nT: [For the{1} AfD{3}], the lead candidate{6} [is running|4,9].\nG:\n4,9|antreten|verb|to run|3.9', tokens).get(3)!;
+    const p = parseResponse('@P3\nT: [For the{1} AfD{3}], the lead candidate{6} [is running|4,9].\nG:\ntritt{4} an{9}|antreten|verb|to run|3.9', tokens).get(3)!;
     expect(p.tgt.map((s) => s.t).join('')).toBe('For the AfD, the lead candidate is running.');
     expect(p.tgt[0]).toEqual({ t: 'For the AfD', u: [1, 3] });
     expect(p.tgt.find((s) => s.t === 'candidate')?.u).toEqual([6]);
   });
 
+  it('moves numbers that point at the wrong word, in the glossary and the translation alike', () => {
+    // "im" is word 4; the model counted it as two words, so everything after it is one too high.
+    const t = new Map([[0, tokenize('Einfache Mehrheit reicht im dritten Wahlgang', 'de')]]);
+    const p = parseResponse(
+      '@P0\nT: [Simple|1] [majority|2] [is enough|3] [in the|4] [third|6] [ballot|7]\nG:\nEinfache{1}|einfach|adj|simple|4.5\nMehrheit{2}|die Mehrheit|noun|majority|4.6\nreicht{3}|reichen|verb|to suffice|4.8\nim{4}|in|prep|in the|6.8\ndritten{6}|dritte|adj|third|4.9\nWahlgang{7}|der Wahlgang|noun|ballot|2.9',
+      t,
+    ).get(0)!;
+    expect(p.src.find((s) => s.t === 'dritten')?.u).toBe(5);
+    expect(p.gloss[5].lemma).toBe('dritte');
+    expect(p.gloss[6].lemma).toBe('der Wahlgang');
+    expect(p.tgt.find((s) => s.t === 'third')?.u).toEqual([5]);
+    expect(p.tgt.find((s) => s.t === 'ballot')?.u).toEqual([6]);
+  });
+
+  it('checks the words a translation unit copies, whatever numbers it gives them', () => {
+    // From a real response: the glossary counted right, the translation lost count after "im".
+    const t = new Map([[0, tokenize('Es hat im ersten Wahlgang keine Entscheidung gegeben.', 'de')]]);
+    const p = parseResponse(
+      '@P0\nT: [In|im{3}] [the first|ersten{5}] [ballot|Wahlgang{6}]\nG:\nim{3}|in|prep|in|6.9\nersten{4}|erst|adj|first|6.8\nWahlgang{5}|der Wahlgang|noun|ballot|3.2',
+      t,
+    ).get(0)!;
+    expect(p.tgt.find((s) => s.t === 'the first')?.u).toEqual([4]);
+    expect(p.tgt.find((s) => s.t === 'ballot')?.u).toEqual([5]);
+  });
+
+  it('still reads glossary lines that give numbers only', () => {
+    expect(parseResponse('@P3\nT: [For|1]\nG:\n4,9|antreten|verb|to run|3.9', tokens).get(3)!.gloss[4].lemma).toBe('antreten');
+  });
+
+  it('never shows stray numbering in the translation', () => {
+    const p = parseResponse('@P3\nT: [For|Für{1}] Sachsen-Anhalt{9,10} and} more{', tokens).get(3)!;
+    expect(p.tgt.map((s) => s.t).join('')).toBe('For Sachsen-Anhalt and more');
+    expect(p.tgt.find((s) => s.t === 'Sachsen-Anhalt')?.u).toEqual([9, 10]);
+  });
+
   it('skips paragraphs without a translation', () => {
-    expect(parseResponse('@P3\nG:\n1|für|prep|for|6.4', tokens).size).toBe(0);
+    expect(parseResponse('@P3\nG:\nFür{1}|für|prep|for|6.4', tokens).size).toBe(0);
   });
 });
 

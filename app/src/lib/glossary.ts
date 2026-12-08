@@ -16,7 +16,11 @@ export function initialStatus(pos: string, zipf: number, threshold: number | und
   return 'new';
 }
 
-export async function ingestParagraph(article: Article, para: ParaAnalysis, known: string) {
+/**
+ * Adds a translated paragraph's words and expressions to the glossary. `redo` marks a new translation of an
+ * article translated before: its meanings replace the earlier ones instead of only filling gaps.
+ */
+export async function ingestParagraph(article: Article, para: ParaAnalysis, known: string, redo = false) {
   const settings = await getSettings();
   const threshold = settings.placement[article.lang]?.threshold;
   const now = Date.now();
@@ -41,10 +45,11 @@ export async function ingestParagraph(article: Article, para: ParaAnalysis, know
         lastSeen: now,
         status: initialStatus(g.pos, g.zipf, threshold),
       };
-      if (!item.meanings[known]) item.meanings[known] = g.meaning;
+      if (!item.meanings[known] || redo) item.meanings[known] = g.meaning;
       const sameArticle = item.contexts.find((c) => c.articleId === article.id);
       if (sameArticle) {
-        if (!sameArticle.rendering[known] && rendering) sameArticle.rendering[known] = rendering;
+        if ((!sameArticle.rendering[known] || redo) && rendering) sameArticle.rendering[known] = rendering;
+        if (redo) Object.assign(sameArticle, { sentence: ctx.sentence, start: ctx.start, end: ctx.end });
       } else {
         item.encounters += 1;
         item.contexts = [

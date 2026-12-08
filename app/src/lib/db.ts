@@ -20,6 +20,8 @@ export interface Analysis {
   error?: string;
   /** When the current translation run started, for showing elapsed time. */
   startedAt?: number;
+  /** The translation format it was made with; one made with an older format is translated again. */
+  format?: number;
   /** One entry per paragraph, null until that paragraph is translated. */
   paras: (ParaAnalysis | null)[];
 }

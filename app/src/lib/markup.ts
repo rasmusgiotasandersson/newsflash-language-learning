@@ -6,11 +6,14 @@
  *   @P3
  *   T: [The|1] [CDU|2] [has decided|3,4,6] ...
  *   G:
- *   3,4,6|sich entschließen|verb|to decide|4.3
+ *   hat{3} sich{4} entschlossen{6}|sich entschließen|verb|to decide|4.3
  *
  * T is the translation, each unit listing the source word numbers it renders. Each G line groups source
  * words into one unit (a word, or an expression, possibly split across the sentence) and gives its lemma,
  * part of speech, meaning in context and estimated Zipf frequency. A unit is known by its first word number.
+ *
+ * Models lose count in long paragraphs, so each G line copies its words along with their numbers, and the
+ * app checks every number against the word it should point at (see resolveWords).
  */
 
 export interface WordToken {
@@ -55,11 +58,13 @@ export function tokenize(text: string, lang: string): WordToken[] {
 /** The paragraph as sent to the model: "Der{1} Landtag{2} ...". */
 export const numbered = (tokens: WordToken[]) => tokens.map((t) => (t.n ? `${t.t}{${t.n}}` : t.t)).join('');
 
-const TGT_UNIT = /\[([^[\]|]+)\|\s*([\d,\s]+)\]/g;
+/** A unit of the translation: [text|source words], the words copied with their numbers or as numbers only. */
+const TGT_UNIT = /\[([^[\]|]+)\|([^[\]|]+)\]/g;
 
 /**
  * Models sometimes copy the source's numbering style into the translation, writing [the candidate{2}] or
- * candidate{2} instead of [the candidate|2]. Rewrites those into the expected form.
+ * candidate{2} instead of [the candidate|candidate{2}]. Rewrites those into the expected form, and drops
+ * stray braces so they never show.
  */
 export function normalizeTarget(line: string): string {
   return line
@@ -67,17 +72,49 @@ export function normalizeTarget(line: string): string {
       const nums = [...inner.matchAll(/\{(\d+)\}/g)].map((m) => m[1]);
       return `[${inner.replace(/\{\d+\}/g, '').trim()}|${nums.join(',')}]`;
     })
-    .replace(/(^|[^\w[|])([\p{L}\p{N}'’-]+)\{(\d+)\}/gu, (_, before: string, word: string, n: string) => `${before}[${word}|${n}]`);
+    .split(/(\[[^[\]]*\])/)
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part
+            .replace(/([\p{L}\p{M}\p{N}'’-]+)\{([\d,\s]+)\}/gu, (_, word: string, n: string) => `[${word}|${n}]`)
+            // Whatever numbering is left over is never shown.
+            .replace(/\{[\d,\s]*\}?|\}/g, ''),
+    )
+    .join('');
 }
 
-/** Parses a translation line. Each unit's word numbers are mapped to unit ids with `unitOf`. */
-export function parseTarget(raw: string, unitOf: (word: number) => number = (w) => w): TgtSeg[] {
+/** A word as the model names it: its number, and the word itself when the model copied it. */
+export interface WordRef {
+  n: number;
+  word?: string;
+}
+
+/** Reads "ersten{10} Wahlgang{11}", or the older "10,11". */
+export function parseRefs(field: string): WordRef[] {
+  const copied = [...field.matchAll(/([\p{L}\p{M}\p{N}'’]+)\{(\d+)\}/gu)].map((m) => ({ n: Number(m[2]), word: m[1] }));
+  const refs = copied.length ? copied : field.split(',').map((s) => ({ n: Number(s.trim()) }));
+  return refs.filter((r) => Number.isFinite(r.n) && r.n > 0);
+}
+
+/**
+ * Parses a translation line. Copied words are checked against the paragraph's `tokens`. A bare number is
+ * corrected by `moved`, the corrections found in the glossary, which counted the same way. Word numbers are
+ * then mapped to unit ids with `unitOf`.
+ */
+export function parseTarget(
+  raw: string,
+  unitOf: (word: number) => number = (w) => w,
+  tokens?: WordToken[],
+  moved: Map<number, number> = new Map(),
+): TgtSeg[] {
   const line = normalizeTarget(raw);
   const out: TgtSeg[] = [];
   let last = 0;
   for (const m of line.matchAll(TGT_UNIT)) {
     if (m.index > last) out.push({ t: line.slice(last, m.index) });
-    const words = m[2].split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n > 0);
+    const refs = parseRefs(m[2]);
+    const words = refs.map((r) => (r.word && tokens ? resolveWords([r], tokens).words[0] : (moved.get(r.n) ?? r.n)));
     out.push({ t: m[1], u: [...new Set(words.map(unitOf))] });
     last = m.index + m[0].length;
   }
@@ -85,16 +122,38 @@ export function parseTarget(raw: string, unitOf: (word: number) => number = (w) 
   return out;
 }
 
-export function parseGlossLine(line: string): { words: number[]; gloss: GlossLine } | null {
+export function parseGlossLine(line: string): { refs: WordRef[]; gloss: GlossLine } | null {
   const parts = line.split('|').map((s) => s.trim());
   if (parts.length < 5) return null;
-  const words = parts[0].split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n > 0);
-  if (!words.length) return null;
+  const refs = parseRefs(parts[0]);
+  if (!refs.length) return null;
   const zipf = Number(parts[parts.length - 1]);
   return {
-    words,
+    refs,
     gloss: { lemma: parts[1], pos: parts[2].toLowerCase(), meaning: parts.slice(3, -1).join(' | '), zipf: Number.isFinite(zipf) ? zipf : 3 },
   };
+}
+
+const fold = (s: string) => s.normalize('NFC').toLocaleLowerCase();
+
+/**
+ * Checks each word number of a G line against the paragraph. When the number points at a different word
+ * than the one the model copied, it is moved to the nearest occurrence of that word. Returns the word
+ * numbers, and each number that moved, so the translation's numbers can be corrected the same way.
+ */
+export function resolveWords(refs: WordRef[], tokens: WordToken[]): { words: number[]; moved: Map<number, number> } {
+  const text = new Map<number, string>();
+  for (const t of tokens) if (t.n) text.set(t.n, fold(t.t));
+  const moved = new Map<number, number>();
+  const words = refs.map(({ n, word }) => {
+    if (!word || text.get(n) === fold(word)) return n;
+    let best: number | undefined;
+    for (const [m, t] of text) if (t === fold(word) && (best === undefined || Math.abs(m - n) < Math.abs(best - n))) best = m;
+    if (best === undefined) return n;
+    moved.set(n, best);
+    return best;
+  });
+  return { words: [...new Set(words)], moved };
 }
 
 /** Source segments from the original tokens, each word tagged with its unit. */
@@ -131,6 +190,7 @@ export function parseResponse(text: string, tokens: Map<number, WordToken[]>, fi
     let tLine: string | null = null;
     const units = new Map<number, number>();
     const gloss: Record<number, GlossLine> = {};
+    const moved = new Map<number, number>();
     let inGloss = false;
     lines.slice(1).forEach((raw, i, all) => {
       const line = raw.trim();
@@ -144,14 +204,16 @@ export function parseResponse(text: string, tokens: Map<number, WordToken[]>, fi
       } else if (inGloss && line && (complete || i < all.length - 1)) {
         const g = parseGlossLine(line);
         if (!g) return;
-        const id = Math.min(...g.words);
-        for (const w of g.words) if (!units.has(w)) units.set(w, id);
+        const r = resolveWords(g.refs, words);
+        for (const [from, to] of r.moved) moved.set(from, to);
+        const id = Math.min(...r.words);
+        for (const w of r.words) if (!units.has(w)) units.set(w, id);
         gloss[id] = g.gloss;
       }
     });
     if (tLine === null) return;
     const unitOf = (w: number) => units.get(w) ?? w;
-    result.set(n, { src: buildSource(words, unitOf), tgt: parseTarget(tLine, unitOf), gloss, partial: !complete || undefined });
+    result.set(n, { src: buildSource(words, unitOf), tgt: parseTarget(tLine, unitOf, words, moved), gloss, partial: !complete || undefined });
   });
   return result;
 }

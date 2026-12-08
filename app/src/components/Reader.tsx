@@ -5,7 +5,7 @@ import { itemKey, recordLookup, setStatus } from '../lib/glossary';
 import { statusLabel } from '../lib/labels';
 import type { ParaAnalysis } from '../lib/markup';
 import { fetchTopStory } from '../lib/sources';
-import { analyzeArticle } from '../lib/translate';
+import { analyzeArticle, FORMAT } from '../lib/translate';
 
 interface Highlight {
   para: number;
@@ -63,7 +63,7 @@ export function Reader({ settings }: { settings: Settings }) {
   const config = [settings.provider, settings.apiKey, settings.model, settings.claudeModel].join('|');
   const triedWith = useRef<string | null>(null);
   useEffect(() => {
-    if (!article || analysis?.status === 'done') return;
+    if (!article || (analysis?.status === 'done' && analysis.format === FORMAT)) return;
     if (analysis?.status === 'error' && triedWith.current === `${article.id}|${known}|${config}`) return;
     triedWith.current = `${article.id}|${known}|${config}`;
     void analyzeArticle(article.id, known);
