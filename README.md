@@ -26,6 +26,8 @@ npm run dev
 npm test
 ```
 
+Running locally, the app can translate through Claude Code on your computer instead of OpenRouter, so testing uses your Claude subscription. It is the default in development; sign the command-line Claude Code in once with `claude auth login`.
+
 Pushing to `main` publishes it to GitHub Pages through [`.github/workflows/pages.yml`](.github/workflows/pages.yml), once Pages is set to deploy from GitHub Actions in the repository's settings.
 
 What the project is and the reasoning behind its design are in [PROJECT.md](PROJECT.md).
