@@ -121,6 +121,7 @@ function ArticleView({ article, known }: { article: Article; known: string }) {
           <span className="muted">
             {' '}
             · translating {done}/{article.paragraphs.length}
+            <Elapsed since={analysis.startedAt} />
           </span>
         )}
       </p>
@@ -155,6 +156,17 @@ function ArticleView({ article, known }: { article: Article; known: string }) {
       )}
     </article>
   );
+}
+
+/** Seconds since `since`, updated every second. */
+function Elapsed({ since }: { since?: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (!since) return null;
+  return <> · {Math.max(0, Math.round((now - since) / 1000))} s</>;
 }
 
 interface TextProps {

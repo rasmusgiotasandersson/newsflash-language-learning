@@ -56,7 +56,9 @@ describe('parseResponse', () => {
 describe('chunk', () => {
   it('groups paragraphs by word count', () => {
     const p = (n: number) => ({ text: Array(n).fill('w').join(' ') });
-    expect(chunk([p(100), p(50), p(30), p(200), p(10)], 160)).toEqual([[0, 1], [2], [3], [4]]);
+    expect(chunk([p(100), p(50), p(30), p(200), p(10)], 160, 160)).toEqual([[0, 1], [2], [3], [4]]);
+    // The first chunk is smaller, so the opening appears quickly.
+    expect(chunk([p(10), p(40), p(30), p(50)], 160, 60)).toEqual([[0, 1], [2, 3]]);
   });
 });
 

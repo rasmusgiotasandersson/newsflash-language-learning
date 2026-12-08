@@ -41,14 +41,18 @@ number|lemma|part of speech|meaning|frequency
 Write nothing else.`;
 }
 
-/** Groups paragraph indexes into chunks of roughly `maxWords` words. */
-export function chunk(paragraphs: { text: string }[], maxWords = 160): number[][] {
+/**
+ * Groups paragraph indexes into chunks of roughly `maxWords` words. The first chunk is kept to `firstWords`,
+ * so the opening of the article appears quickly while the rest is still being translated.
+ */
+export function chunk(paragraphs: { text: string }[], maxWords = 160, firstWords = 60): number[][] {
   const chunks: number[][] = [];
   let current: number[] = [];
   let words = 0;
   paragraphs.forEach((p, i) => {
     const w = p.text.split(/\s+/).length;
-    if (current.length && words + w > maxWords) {
+    const limit = chunks.length ? maxWords : firstWords;
+    if (current.length && words + w > limit) {
       chunks.push(current);
       current = [];
       words = 0;
@@ -73,7 +77,7 @@ export async function analyzeArticle(articleId: string, known: string, concurren
     const existing = article.analyses[known]?.paras ?? [];
     const missing = article.paragraphs.map((_, i) => i).filter((i) => !existing[i]);
     if (!missing.length) return;
-    await setAnalysis(articleId, known, (a) => ({ ...a, status: 'pending', error: undefined }));
+    await setAnalysis(articleId, known, (a) => ({ ...a, status: 'pending', error: undefined, startedAt: Date.now() }));
 
     const queue = chunk(missing.map((i) => article.paragraphs[i])).map((c) => c.map((j) => missing[j]));
     const system = systemPrompt(article.lang, known);

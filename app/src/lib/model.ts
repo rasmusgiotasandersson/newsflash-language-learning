@@ -27,10 +27,20 @@ export interface CompleteOptions {
   signal?: AbortSignal;
 }
 
+/** A request that has not answered by then is abandoned with an error, instead of waiting forever. */
+const TIMEOUT_MS = 4 * 60_000;
+
 export async function complete(options: CompleteOptions): Promise<string> {
   const settings = await getSettings();
-  if (settings.provider === 'claude-code') return completeClaudeCode(options, settings.claudeModel);
-  return completeOpenRouter(options, settings.model);
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+  try {
+    if (settings.provider === 'claude-code') return await completeClaudeCode({ ...options, signal }, settings.claudeModel);
+    return await completeOpenRouter({ ...options, signal }, settings.model);
+  } catch (e) {
+    if (timeout.aborted) throw new Error(`The model did not answer within ${TIMEOUT_MS / 60_000} minutes.`);
+    throw e;
+  }
 }
 
 async function completeClaudeCode({ system, user, signal }: CompleteOptions, model: string): Promise<string> {
@@ -78,6 +88,8 @@ async function completeOpenRouter({ system, user, maxTokens = 16000, signal }: C
       model,
       max_tokens: maxTokens,
       temperature: 0.2,
+      // Translation needs no extended thinking, and thinking first delays every paragraph.
+      reasoning: { enabled: false },
       usage: { include: true },
       messages: [
         { role: 'system', content: system },

@@ -14,6 +14,8 @@ export interface Paragraph {
 export interface Analysis {
   status: 'pending' | 'done' | 'error';
   error?: string;
+  /** When the current translation run started, for showing elapsed time. */
+  startedAt?: number;
   /** One entry per paragraph, null until that paragraph is translated. */
   paras: (ParaAnalysis | null)[];
 }
