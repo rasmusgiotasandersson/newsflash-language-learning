@@ -107,8 +107,8 @@ export const MAX_CONTEXTS = 5;
 export const DEFAULT_SETTINGS: Settings = {
   provider: __CLAUDE_CODE__ ? 'claude-code' : 'openrouter',
   apiKey: '',
-  model: 'anthropic/claude-haiku-5.5',
-  claudeModel: 'sonnet',
+  model: 'deepseek/deepseek-v4.1-flash-1017',
+  claudeModel: 'opus',
   knownLangs: ['en'],
   learningLangs: [],
   activeKnown: 'en',

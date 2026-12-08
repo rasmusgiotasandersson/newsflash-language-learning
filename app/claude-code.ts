@@ -55,7 +55,7 @@ function streamCompletion(system: string, user: string, model: string, res: Serv
   const args = [
     '-p',
     '--system-prompt', system,
-    '--model', MODELS.has(model) ? model : 'haiku',
+    '--model', MODELS.has(model) ? model : 'opus',
     '--tools', '', // no tools: article text is untrusted, so the model must not be able to act on it
     // Thinking first multiplies the time to answer many times over, and translation doesn't need it.
     '--settings', JSON.stringify({ alwaysThinkingEnabled: false }),
@@ -148,7 +148,7 @@ export function claudeCode(): Plugin {
           }
           const { system, user, model } = JSON.parse(await readBody(req));
           if (typeof system !== 'string' || typeof user !== 'string') return send(res, 400, { error: 'system and user are required' });
-          streamCompletion(system, user, String(model ?? 'haiku'), res);
+          streamCompletion(system, user, String(model ?? 'opus'), res);
         } catch (e) {
           send(res, 500, { error: e instanceof Error ? e.message : String(e) });
         }

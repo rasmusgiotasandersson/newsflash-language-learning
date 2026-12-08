@@ -4,12 +4,15 @@ import { LANGUAGES, LEARNABLE, languageName } from '../lib/languages';
 import { levelLabel } from '../lib/labels';
 import { CLAUDE_CODE_AVAILABLE, claudeCodeStatus, type ClaudeCodeStatus } from '../lib/model';
 
-/** Suggested models, with OpenRouter prices per million tokens in / out as of December 2026. */
+/**
+ * Suggested models, with what two articles a day cost a month, as measured in the translation benchmark of
+ * December 2026 (see translation-benchmark.md in the repository).
+ */
 const MODELS: [string, string][] = [
-  ['anthropic/claude-haiku-5.5', 'Claude Haiku 5.5 · $0.10 / $0.50 · under $1 a month at 2 articles a day'],
-  ['anthropic/claude-sonnet-5.5', 'Claude Sonnet 5.5 · $2 / $10 · about $6 a month'],
-  ['openai/gpt-6-luna', 'GPT-6 Luna · $0.10 / $0.50'],
-  ['deepseek/deepseek-v4.1-flash-1017', 'DeepSeek V4.1 Flash · $0.02 / $0.20'],
+  ['deepseek/deepseek-v4.1-flash-1017', 'DeepSeek V4.1 Flash · recommended · about $0.40 a month'],
+  ['anthropic/claude-haiku-5.5', 'Claude Haiku 5.5 · weaker outside English · about $0.50 a month'],
+  ['openai/gpt-6-luna', 'GPT-6 Luna · highlights often wrong · about $0.50 a month'],
+  ['anthropic/claude-sonnet-5.5', 'Claude Sonnet 5.5 · about $11 a month'],
 ];
 
 export function SettingsView({ settings, ready, onPlacement }: { settings: Settings; ready: boolean; onPlacement: (lang: string) => void }) {
@@ -93,9 +96,9 @@ export function SettingsView({ settings, ready, onPlacement }: { settings: Setti
           <label>
             Model
             <select value={settings.claudeModel} onChange={(e) => updateSettings({ claudeModel: e.target.value })}>
-              <option value="haiku">Haiku: uses less of your limits, weaker outside English</option>
-              <option value="sonnet">Sonnet: recommended</option>
-              <option value="opus">Opus: slowest</option>
+              <option value="opus">Opus: best, slowest (recommended)</option>
+              <option value="sonnet">Sonnet: sometimes leaves paragraphs out</option>
+              <option value="haiku">Haiku: fastest, weaker outside English</option>
             </select>
           </label>
         </section>
