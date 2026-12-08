@@ -109,37 +109,46 @@ export async function claudeCodeStatus(): Promise<ClaudeCodeStatus> {
 async function completeOpenRouter({ system, user, maxTokens = 16000, signal, onText, onCost }: CompleteOptions, model: string): Promise<string> {
   const key = await getApiKey();
   if (!key) throw new MissingKeyError();
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    signal,
-    headers: {
-      Authorization: `Bearer ${key}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': location.origin,
-      'X-Title': 'Language learning',
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: maxTokens,
-      temperature: 0.2,
-      stream: true,
-      // Translation needs no extended thinking, and thinking first delays every paragraph.
-      reasoning: { enabled: false },
-      usage: { include: true },
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ],
-    }),
-  });
-  if (!res.ok || !res.body) {
-    let detail = await res.text();
+  // Translation needs no extended thinking, and thinking first delays every paragraph. Some models refuse to
+  // turn it off (Sonnet 5.5 on OpenRouter answers "Reasoning is mandatory"), so each refusal steps down to
+  // the least thinking the model accepts.
+  const reasoningSettings = [{ enabled: false }, { effort: 'minimal' }, undefined];
+  let res: Response | undefined;
+  let detail = '';
+  for (const reasoning of reasoningSettings) {
+    res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      signal,
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': location.origin,
+        'X-Title': 'Language learning',
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: maxTokens,
+        temperature: 0.2,
+        stream: true,
+        ...(reasoning ? { reasoning } : {}),
+        usage: { include: true },
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+      }),
+    });
+    if (res.status !== 400) break;
+    detail = await res.text();
+  }
+  if (!res || !res.ok || !res.body) {
+    if (res && res.status !== 400) detail = await res.text();
     try {
       detail = JSON.parse(detail).error?.message ?? detail;
     } catch {
       /* keep the raw text */
     }
-    throw new Error(`OpenRouter ${res.status}: ${detail}`);
+    throw new Error(`OpenRouter ${res?.status}: ${detail}`);
   }
   // Server-sent events: lines of "data: {json}", ending with "data: [DONE]"; lines starting ":" are comments.
   let text = '';
