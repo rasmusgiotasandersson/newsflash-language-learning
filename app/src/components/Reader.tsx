@@ -5,6 +5,7 @@ import { itemKey, recordLookup, setStatus } from '../lib/glossary';
 import { statusLabel } from '../lib/labels';
 import { languageName } from '../lib/languages';
 import type { ParaAnalysis } from '../lib/markup';
+import { fillPronunciations } from '../lib/pronunciation';
 import { fetchTopStory } from '../lib/sources';
 import { sentences, speak, stop, useVoice } from '../lib/speech';
 import { analyzeArticle, FORMAT } from '../lib/translate';
@@ -60,9 +61,15 @@ export function Reader({ settings }: { settings: Settings }) {
     void load(0);
   }, [lang, load]);
 
+  const analysis = article?.analyses[known];
+
+  // Words met before translations carried their pronunciation, or whose line left it out, get it now.
+  useEffect(() => {
+    if (analysis?.status === 'done') void fillPronunciations(lang);
+  }, [lang, analysis?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Translate whatever is missing into the current known language. After a failure, try again once when the
   // translation settings change or the app is opened again; otherwise wait for Retry.
-  const analysis = article?.analyses[known];
   const config = [settings.provider, settings.apiKey, settings.model, settings.claudeModel].join('|');
   const triedWith = useRef<string | null>(null);
   useEffect(() => {

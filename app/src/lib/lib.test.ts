@@ -3,6 +3,7 @@ import { initialStatus } from './glossary';
 import { contextOf, numbered, parseResponse, renderingOf, srcText, tokenize } from './markup';
 import { parseWords, Staircase, TRIALS } from './placement';
 import { sentences } from './speech';
+import { parsePronunciations } from './pronunciation';
 import { newScore } from './scheduler';
 import { chunk } from './translate';
 
@@ -49,6 +50,15 @@ describe('reading aloud', () => {
     const s = sentences(TEXT, 'de');
     expect(s.map((x) => x.text)).toEqual(['Für die AfD tritt der Spitzenkandidat Ulrich Siegmund an.', 'Die CDU hat sich kurzfristig entschlossen.']);
     expect(TEXT.slice(s[1].start, s[1].end)).toBe(s[1].text);
+  });
+});
+
+describe('filling in pronunciations', () => {
+  it('reads lemma|/ipa/ lines, matching lemmas without regard to case', () => {
+    const p = parsePronunciations('der Landtag|/deːɐ̯ ˈlantˌtaːk/\nsich entschließen | /zɪç ɛntˈʃliːsn̩/\nnonsense line');
+    expect(p.get('der landtag')).toBe('/deːɐ̯ ˈlantˌtaːk/');
+    expect(p.get('sich entschließen')).toBe('/zɪç ɛntˈʃliːsn̩/');
+    expect(p.size).toBe(2);
   });
 });
 
