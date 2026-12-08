@@ -1,12 +1,16 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { claudeCode } from './claude-code.ts'
 
 // Relative base, so the same build works at any path (such as a GitHub Pages project page).
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   base: './',
+  // True only under the dev server, which is where the Claude Code endpoint exists.
+  define: { __CLAUDE_CODE__: JSON.stringify(command === 'serve') },
   plugins: [
     react(),
+    claudeCode(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
@@ -26,4 +30,4 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))

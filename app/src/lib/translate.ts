@@ -3,11 +3,11 @@
  * the translation correspond, together with a glossary line for every word and expression (see markup.ts).
  * Paragraphs are sent in small chunks, several at once, and each chunk is saved as soon as it arrives.
  */
-import { db, getSettings, type Article } from './db';
+import { db, type Article } from './db';
 import { ingestParagraph } from './glossary';
 import { languageName } from './languages';
 import { parseResponse } from './markup';
-import { complete } from './openrouter';
+import { complete } from './model';
 
 export function systemPrompt(src: string, tgt: string): string {
   const S = languageName(src);
@@ -70,7 +70,6 @@ export async function analyzeArticle(articleId: string, known: string, concurren
   try {
     const article = await db.articles.get(articleId);
     if (!article) return;
-    const settings = await getSettings();
     const existing = article.analyses[known]?.paras ?? [];
     const missing = article.paragraphs.map((_, i) => i).filter((i) => !existing[i]);
     if (!missing.length) return;
@@ -83,7 +82,7 @@ export async function analyzeArticle(articleId: string, known: string, concurren
       for (let indexes = queue.shift(); indexes; indexes = queue.shift()) {
         const user = indexes.map((i) => `@P${i}\n${article.paragraphs[i].text}`).join('\n\n');
         try {
-          const parsed = parseResponse(await complete({ model: settings.model, system, user }));
+          const parsed = parseResponse(await complete({ system, user }));
           for (const i of indexes) {
             const para = parsed.get(i);
             if (!para) continue;

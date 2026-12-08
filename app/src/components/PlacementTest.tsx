@@ -27,7 +27,7 @@ export function PlacementTest({ lang, settings, onDone }: { lang: string; settin
     setPhase('loading');
     setError(null);
     try {
-      const words = await generateWords(settings.model, lang, settings.activeKnown);
+      const words = await generateWords(lang, settings.activeKnown);
       if (words.length < TRIALS) throw new Error('The word list came back too short. Try again.');
       stair.current = new Staircase(words);
       setWord(stair.current.next());

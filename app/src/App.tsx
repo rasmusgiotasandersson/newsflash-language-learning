@@ -21,7 +21,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('read');
   const [placementLang, setPlacementLang] = useState<string | null>(null);
 
-  const ready = !!settings?.apiKey && !!settings.activeLearning;
+  const ready = !!settings && (settings.provider === 'claude-code' || !!settings.apiKey) && !!settings.activeLearning;
   useEffect(() => {
     if (settings && !ready) setTab('settings');
   }, [settings, ready]);

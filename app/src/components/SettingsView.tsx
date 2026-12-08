@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { exportData, importData, updateSettings, type Settings } from '../lib/db';
 import { LANGUAGES, LEARNABLE, languageName } from '../lib/languages';
 import { levelLabel } from '../lib/labels';
+import { CLAUDE_CODE_AVAILABLE, claudeCodeStatus, type ClaudeCodeStatus } from '../lib/model';
 
 /** Suggested models, with OpenRouter prices per million tokens in / out as of December 2026. */
 const MODELS: [string, string][] = [
@@ -14,6 +15,12 @@ const MODELS: [string, string][] = [
 export function SettingsView({ settings, ready, onPlacement }: { settings: Settings; ready: boolean; onPlacement: (lang: string) => void }) {
   const [message, setMessage] = useState<string | null>(null);
   const custom = !MODELS.some(([id]) => id === settings.model);
+  const [cc, setCc] = useState<ClaudeCodeStatus | null>(null);
+  const useClaudeCode = CLAUDE_CODE_AVAILABLE && settings.provider === 'claude-code';
+
+  useEffect(() => {
+    if (useClaudeCode) void claudeCodeStatus().then(setCc);
+  }, [useClaudeCode]);
 
   const toggle = (list: 'knownLangs' | 'learningLangs', code: string) =>
     updateSettings((s) => {
@@ -44,11 +51,57 @@ export function SettingsView({ settings, ready, onPlacement }: { settings: Setti
     <div className="settings">
       {!ready && (
         <p className="notice">
-          To start, add an OpenRouter key and pick a language to learn. The app runs in your browser: articles come straight from the publisher and
-          are translated through OpenRouter on your key.
+          To start, {useClaudeCode ? '' : 'add an OpenRouter key and '}pick a language to learn. The app runs in your browser: articles come
+          straight from the publisher and are translated {useClaudeCode ? 'by Claude Code on this computer' : 'through OpenRouter on your key'}.
         </p>
       )}
 
+      {CLAUDE_CODE_AVAILABLE && (
+        <section>
+          <h2>Translation service</h2>
+          <div className="checks">
+            <label className="check">
+              <input type="radio" name="provider" checked={settings.provider === 'claude-code'} onChange={() => updateSettings({ provider: 'claude-code' })} />
+              Claude Code on this computer
+            </label>
+            <label className="check">
+              <input type="radio" name="provider" checked={settings.provider === 'openrouter'} onChange={() => updateSettings({ provider: 'openrouter' })} />
+              OpenRouter
+            </label>
+          </div>
+          <p className="muted small">
+            Claude Code is offered only while the app runs locally (npm run dev). It uses your Claude subscription, with all of Claude Code's tools
+            turned off.
+          </p>
+        </section>
+      )}
+
+      {useClaudeCode && (
+        <section>
+          <h2>Claude Code</h2>
+          {cc && !cc.available && <p className="error small">Claude Code was not found on this computer.</p>}
+          {cc?.available && !cc.loggedIn && (
+            <p className="error small">
+              Claude Code is not signed in. Run <code>claude auth login</code> in a terminal, then{' '}
+              <button className="link" onClick={() => claudeCodeStatus().then(setCc)}>
+                check again
+              </button>
+              .
+            </p>
+          )}
+          {cc?.loggedIn && <p className="muted small">Signed in{cc.detail ? ` (${cc.detail})` : ''}.</p>}
+          <label>
+            Model
+            <select value={settings.claudeModel} onChange={(e) => updateSettings({ claudeModel: e.target.value })}>
+              <option value="haiku">Haiku: fastest</option>
+              <option value="sonnet">Sonnet</option>
+              <option value="opus">Opus: slowest</option>
+            </select>
+          </label>
+        </section>
+      )}
+
+      {!useClaudeCode && (
       <section>
         <h2>OpenRouter</h2>
         <label>
@@ -83,6 +136,7 @@ export function SettingsView({ settings, ready, onPlacement }: { settings: Setti
           </label>
         )}
       </section>
+      )}
 
       <section>
         <h2>Languages you're learning</h2>
@@ -100,7 +154,7 @@ export function SettingsView({ settings, ready, onPlacement }: { settings: Setti
           return (
             <p key={code} className="small">
               {languageName(code)}: {p ? `${levelLabel(p.threshold)} (frequency level ${p.threshold.toFixed(1)})` : 'no level test yet'}{' '}
-              <button className="link" disabled={!settings.apiKey} onClick={() => onPlacement(code)}>
+              <button className="link" disabled={!useClaudeCode && !settings.apiKey} onClick={() => onPlacement(code)}>
                 {p ? 'Retake level test' : 'Take level test'}
               </button>
             </p>

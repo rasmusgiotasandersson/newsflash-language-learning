@@ -77,8 +77,12 @@ export interface Placement {
 }
 
 export interface Settings {
+  /** Which service translates: OpenRouter on the reader's key, or Claude Code when running locally. */
+  provider: 'openrouter' | 'claude-code';
   apiKey: string;
   model: string;
+  /** Claude Code model alias: haiku, sonnet or opus. */
+  claudeModel: string;
   knownLangs: string[];
   learningLangs: string[];
   activeKnown: string;
@@ -91,8 +95,10 @@ export interface Settings {
 export const MAX_CONTEXTS = 5;
 
 export const DEFAULT_SETTINGS: Settings = {
+  provider: __CLAUDE_CODE__ ? 'claude-code' : 'openrouter',
   apiKey: '',
   model: 'anthropic/claude-haiku-5.5',
+  claudeModel: 'haiku',
   knownLangs: ['en'],
   learningLangs: [],
   activeKnown: 'en',

@@ -5,7 +5,7 @@
  * 1.0 × 20%). Words at or above the estimate start out as known.
  */
 import { languageName } from './languages';
-import { complete } from './openrouter';
+import { complete } from './model';
 
 export interface PlacementWord {
   word: string;
@@ -18,7 +18,7 @@ export const TRIALS = 24;
 const STEP_KNOWN = 0.25;
 const STEP_UNKNOWN = 1.0;
 
-export async function generateWords(model: string, lang: string, known: string): Promise<PlacementWord[]> {
+export async function generateWords(lang: string, known: string): Promise<PlacementWord[]> {
   const L = languageName(lang);
   const system = `You write word lists for a vocabulary placement test in ${L}. For each Zipf frequency band given, list 6 ${L} words whose Zipf frequency in general ${L} is close to that band. Use lemmas (dictionary forms), mix nouns, verbs, adjectives and adverbs, and avoid names, loanwords that are the same in ${languageName(known)}, and words with several unrelated meanings. Format:
 
@@ -26,7 +26,7 @@ export async function generateWords(model: string, lang: string, known: string):
 word|${languageName(known)} meaning
 
 Write nothing else.`;
-  const text = await complete({ model, system, user: `Bands: ${BANDS.join(', ')}`, maxTokens: 3000 });
+  const text = await complete({ system, user: `Bands: ${BANDS.join(', ')}`, maxTokens: 3000 });
   return parseWords(text);
 }
 
