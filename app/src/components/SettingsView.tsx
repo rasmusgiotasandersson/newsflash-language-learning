@@ -93,8 +93,8 @@ export function SettingsView({ settings, ready, onPlacement }: { settings: Setti
           <label>
             Model
             <select value={settings.claudeModel} onChange={(e) => updateSettings({ claudeModel: e.target.value })}>
-              <option value="haiku">Haiku: fastest</option>
-              <option value="sonnet">Sonnet</option>
+              <option value="haiku">Haiku: uses less of your limits, weaker outside English</option>
+              <option value="sonnet">Sonnet: recommended</option>
               <option value="opus">Opus: slowest</option>
             </select>
           </label>

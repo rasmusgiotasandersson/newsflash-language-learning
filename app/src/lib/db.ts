@@ -108,7 +108,7 @@ export const DEFAULT_SETTINGS: Settings = {
   provider: __CLAUDE_CODE__ ? 'claude-code' : 'openrouter',
   apiKey: '',
   model: 'anthropic/claude-haiku-5.5',
-  claudeModel: 'haiku',
+  claudeModel: 'sonnet',
   knownLangs: ['en'],
   learningLangs: [],
   activeKnown: 'en',
@@ -132,6 +132,17 @@ class Database extends Dexie {
       reviews: '++id, key, lang, at',
       kv: 'key',
     });
+    // Settings used to be saved whole, defaults included, so a changed default never reached anyone. Drop the
+    // values that were only the first version's defaults; from now on only what the reader chose is saved.
+    this.version(2).stores({}).upgrade(async (tx) => {
+      const row = await tx.table('kv').get('settings');
+      if (!row) return;
+      const v = { ...(row.value as Record<string, unknown>) };
+      const firstDefaults: Record<string, unknown> = { claudeModel: 'haiku', model: 'anthropic/claude-haiku-5.5', newPerDay: 15 };
+      for (const [k, d] of Object.entries(firstDefaults)) if (v[k] === d) delete v[k];
+      if (!v.providerChosen) delete v.provider;
+      await tx.table('kv').put({ key: 'settings', value: v });
+    });
   }
 }
 
@@ -147,9 +158,11 @@ export async function getSettings(): Promise<Settings> {
 export async function updateSettings(patch: Partial<Settings> | ((s: Settings) => Partial<Settings>)): Promise<Settings> {
   return db.transaction('rw', db.kv, async () => {
     const current = await getSettings();
-    const next = { ...current, ...(typeof patch === 'function' ? patch(current) : patch) };
-    await db.kv.put({ key: 'settings', value: next });
-    return next;
+    const changes = typeof patch === 'function' ? patch(current) : patch;
+    // Only what the reader chose is saved, so a later change of default reaches everyone else.
+    const saved = ((await db.kv.get('settings'))?.value as Partial<Settings>) ?? {};
+    await db.kv.put({ key: 'settings', value: { ...saved, ...changes } });
+    return { ...current, ...changes };
   });
 }
 
