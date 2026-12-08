@@ -1,0 +1,5 @@
+[[deliverable]]
+name = "Language learning app"
+description = "The web app: read the news side by side with a translation, glossary and flashcards"
+run = "npm run dev -- --host 127.0.0.1 --port {port} --strictPort"
+cwd = "app"
