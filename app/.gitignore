@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Translation benchmark data: holds publishers' article text, which must not be republished
+bench-data/

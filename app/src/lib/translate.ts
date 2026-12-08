@@ -6,7 +6,7 @@
 import { db, needsTranslation, type Article } from './db';
 import { ingestParagraph } from './glossary';
 import { languageName } from './languages';
-import { numbered, parseResponse, tokenize, type ParaAnalysis } from './markup';
+import { numbered, parseResponse, tokenize, type ParaAnalysis, type WordToken } from './markup';
 import { complete } from './model';
 
 /**
@@ -101,6 +101,13 @@ export function chunk(paragraphs: { text: string }[], maxWords = 160, firstWords
  */
 export const FORMAT = 2;
 
+/**
+ * One chunk's request. The target language is named here too: told only in the system prompt, Haiku followed
+ * the English example and translated into English.
+ */
+export const userMessage = (indexes: number[], tokens: Map<number, WordToken[]>, known: string) =>
+  `Translate into ${languageName(known)}.\n\n` + indexes.map((i) => `@P${i}\n${numbered(tokens.get(i)!)}`).join('\n\n');
+
 const running = new Set<string>();
 
 /** How often a streaming answer is saved, so the page shows the translation as it arrives. */
@@ -143,9 +150,7 @@ export async function analyzeArticle(articleId: string, known: string, concurren
     const worker = async () => {
       for (let indexes = queue.shift(); indexes; indexes = queue.shift()) {
         const chunkTokens = new Map(indexes.map((i) => [i, tokens.get(i)!]));
-        // The target language is named here too: told only in the system prompt, Haiku followed the English
-        // example and translated into English.
-        const user = `Translate into ${languageName(known)}.\n\n` + indexes.map((i) => `@P${i}\n${numbered(tokens.get(i)!)}`).join('\n\n');
+        const user = userMessage(indexes, tokens, known);
         let lastSave = 0;
         let saving = Promise.resolve();
         try {

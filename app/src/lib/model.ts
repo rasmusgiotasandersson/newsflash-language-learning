@@ -27,6 +27,8 @@ export interface CompleteOptions {
   signal?: AbortSignal;
   /** Called with the whole answer so far, each time more of it streams in. */
   onText?: (soFar: string) => void;
+  /** Called with what the call cost in US dollars, when the service reports it. */
+  onCost?: (dollars: number) => void;
 }
 
 /** Reads a streamed response body, passing each decoded piece to `onChunk`. */
@@ -46,11 +48,18 @@ const TIMEOUT_MS = 4 * 60_000;
 
 export async function complete(options: CompleteOptions): Promise<string> {
   const settings = await getSettings();
+  return settings.provider === 'claude-code'
+    ? completeWith('claude-code', settings.claudeModel, options)
+    : completeWith('openrouter', settings.model, options);
+}
+
+/** A call to a given service and model, whatever the settings say; the benchmark compares models this way. */
+export async function completeWith(provider: 'openrouter' | 'claude-code', model: string, options: CompleteOptions): Promise<string> {
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   try {
-    if (settings.provider === 'claude-code') return await completeClaudeCode({ ...options, signal }, settings.claudeModel);
-    return await completeOpenRouter({ ...options, signal }, settings.model);
+    if (provider === 'claude-code') return await completeClaudeCode({ ...options, signal }, model);
+    return await completeOpenRouter({ ...options, signal }, model);
   } catch (e) {
     if (timeout.aborted) throw new Error(`The model did not answer within ${TIMEOUT_MS / 60_000} minutes.`);
     throw e;
@@ -97,7 +106,7 @@ export async function claudeCodeStatus(): Promise<ClaudeCodeStatus> {
   }
 }
 
-async function completeOpenRouter({ system, user, maxTokens = 16000, signal, onText }: CompleteOptions, model: string): Promise<string> {
+async function completeOpenRouter({ system, user, maxTokens = 16000, signal, onText, onCost }: CompleteOptions, model: string): Promise<string> {
   const key = await getApiKey();
   if (!key) throw new MissingKeyError();
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -160,7 +169,10 @@ async function completeOpenRouter({ system, user, maxTokens = 16000, signal, onT
       if (Number.isFinite(Number(data.usage?.cost))) cost = Number(data.usage.cost);
     }
   });
-  if (cost > 0) await updateSettings((s) => ({ spend: s.spend + cost }));
+  if (cost > 0) {
+    onCost?.(cost);
+    await updateSettings((s) => ({ spend: s.spend + cost }));
+  }
   if (streamError) throw new Error(`OpenRouter: ${streamError}`);
   if (!text) throw new Error('OpenRouter returned no text.');
   return text;
