@@ -5,6 +5,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { Card } from 'ts-fsrs';
 import { t } from '../i18n';
+import { KNOWN } from './languages';
 import type { ParaAnalysis } from './markup';
 
 export interface Paragraph {
@@ -169,6 +170,10 @@ export async function getSettings(): Promise<Settings> {
   const row = await db.kv.get('settings');
   const settings: Settings = { ...DEFAULT_SETTINGS, ...((row?.value as Partial<Settings>) ?? {}) };
   if (!settings.providerChosen) settings.provider = __CLAUDE_CODE__ && !settings.apiKey.trim() ? 'claude-code' : 'openrouter';
+  // A known language the app no longer offers, from when it offered more, falls back to one it does.
+  settings.knownLangs = settings.knownLangs.filter((l) => KNOWN.includes(l));
+  if (!settings.knownLangs.length) settings.knownLangs = ['en'];
+  if (!settings.knownLangs.includes(settings.activeKnown)) settings.activeKnown = settings.knownLangs[0];
   return settings;
 }
 

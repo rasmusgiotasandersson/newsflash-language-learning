@@ -11,22 +11,12 @@ import { numbered, parseResponse, tokenize, type ParaAnalysis, type WordToken } 
 import { complete } from './model';
 
 /**
- * The prompt's worked example, translated into each language the reader can know. With an English example
+ * The prompt's worked example, translated into each language the reader can know (KNOWN in languages.ts). With an English example
  * only, Haiku often translated into English whatever language was asked for.
  */
 const EXAMPLES: Record<string, { t: string; the: string; cdu: string; decide: string; short: string }> = {
   en: { t: '[The|Die{1}] [CDU|CDU{2}] [has decided|hat{3} sich{4} entschlossen{6}] [at short notice|kurzfristig{5}].', the: 'the', cdu: 'CDU (Christian Democratic Union, a German party)', decide: 'to decide', short: 'at short notice' },
   sv: { t: '[CDU|Die{1} CDU{2}] [har bestämt sig|hat{3} sich{4} entschlossen{6}] [med kort varsel|kurzfristig{5}].', the: 'den, det (bestämd artikel)', cdu: 'CDU (Kristdemokratiska unionen, ett tyskt parti)', decide: 'bestämma sig', short: 'med kort varsel' },
-  da: { t: '[CDU|Die{1} CDU{2}] [har besluttet sig|hat{3} sich{4} entschlossen{6}] [med kort varsel|kurzfristig{5}].', the: 'den, det (bestemt artikel)', cdu: 'CDU (Kristeligt Demokratisk Union, et tysk parti)', decide: 'beslutte sig', short: 'med kort varsel' },
-  nb: { t: '[CDU|Die{1} CDU{2}] [har bestemt seg|hat{3} sich{4} entschlossen{6}] [på kort varsel|kurzfristig{5}].', the: 'den, det (bestemt artikkel)', cdu: 'CDU (Kristelig-demokratisk union, et tysk parti)', decide: 'bestemme seg', short: 'på kort varsel' },
-  fi: { t: '[CDU|Die{1} CDU{2}] [on päättänyt|hat{3} sich{4} entschlossen{6}] [lyhyellä varoitusajalla|kurzfristig{5}].', the: 'määräinen artikkeli', cdu: 'CDU (Kristillisdemokraattinen unioni, saksalainen puolue)', decide: 'päättää', short: 'lyhyellä varoitusajalla' },
-  de: { t: '[Die|Die{1}] [CDU|CDU{2}] [hat beschlossen|hat{3} sich{4} entschlossen{6}] [kurzfristig|kurzfristig{5}].', the: 'bestimmter Artikel', cdu: 'CDU (Christlich Demokratische Union, eine deutsche Partei)', decide: 'beschließen', short: 'auf die Schnelle' },
-  fr: { t: '[La|Die{1}] [CDU|CDU{2}] [a décidé|hat{3} sich{4} entschlossen{6}] [au dernier moment|kurzfristig{5}].', the: 'la, le (article défini)', cdu: 'CDU (Union chrétienne-démocrate, un parti allemand)', decide: 'se décider', short: 'au dernier moment' },
-  nl: { t: '[De|Die{1}] [CDU|CDU{2}] [heeft besloten|hat{3} sich{4} entschlossen{6}] [op korte termijn|kurzfristig{5}].', the: 'de, het (bepaald lidwoord)', cdu: 'CDU (Christen-Democratische Unie, een Duitse partij)', decide: 'besluiten', short: 'op korte termijn' },
-  es: { t: '[La|Die{1}] [CDU|CDU{2}] [ha decidido|hat{3} sich{4} entschlossen{6}] [con poca antelación|kurzfristig{5}].', the: 'la, el (artículo definido)', cdu: 'CDU (Unión Demócrata Cristiana, un partido alemán)', decide: 'decidirse', short: 'con poca antelación' },
-  it: { t: '[La|Die{1}] [CDU|CDU{2}] [ha deciso|hat{3} sich{4} entschlossen{6}] [all’ultimo momento|kurzfristig{5}].', the: 'la, il (articolo determinativo)', cdu: 'CDU (Unione Cristiano-Democratica, un partito tedesco)', decide: 'decidere', short: 'all’ultimo momento' },
-  pt: { t: '[A|Die{1}] [CDU|CDU{2}] [decidiu|hat{3} sich{4} entschlossen{6}] [em cima da hora|kurzfristig{5}].', the: 'a, o (artigo definido)', cdu: 'CDU (União Democrata-Cristã, um partido alemão)', decide: 'decidir-se', short: 'em cima da hora' },
-  pl: { t: '[CDU|Die{1} CDU{2}] [zdecydowała się|hat{3} sich{4} entschlossen{6}] [w ostatniej chwili|kurzfristig{5}].', the: 'rodzajnik określony', cdu: 'CDU (Unia Chrześcijańsko-Demokratyczna, niemiecka partia)', decide: 'zdecydować się', short: 'w ostatniej chwili' },
 };
 
 export function systemPrompt(src: string, tgt: string): string {

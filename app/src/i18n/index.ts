@@ -3,17 +3,7 @@
  * know best. Texts missing in a language fall back to English.
  */
 import { Fragment, createElement, type ReactNode } from 'react';
-import { da } from './da';
-import { de } from './de';
 import { en, type Strings } from './en';
-import { es } from './es';
-import { fi } from './fi';
-import { fr } from './fr';
-import { it } from './it';
-import { nb } from './nb';
-import { nl } from './nl';
-import { pl } from './pl';
-import { pt } from './pt';
 import { sv } from './sv';
 
 /** A language's texts: every key of the English, and _few and _many plural forms where its grammar has them. */
@@ -21,7 +11,7 @@ export type Dictionary = Strings & Record<string, string>;
 type Key = keyof Strings;
 type PluralKey = Key extends infer K ? (K extends `${infer B}_other` ? B : never) : never;
 
-const DICTIONARIES: Record<string, Dictionary> = { en, sv, da, nb, fi, de, fr, nl, es, it, pt, pl };
+const DICTIONARIES: Record<string, Dictionary> = { en, sv };
 
 let lang = 'en';
 

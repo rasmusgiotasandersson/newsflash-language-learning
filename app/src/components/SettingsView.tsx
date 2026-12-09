@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { exportData, importData, updateSettings, type Settings } from '../lib/db';
-import { LANGUAGES, LEARNABLE } from '../lib/languages';
+import { KNOWN, LEARNABLE } from '../lib/languages';
 import { languageLabel, t, tx } from '../i18n';
 import { levelLabel } from '../lib/labels';
 import { CLAUDE_CODE_AVAILABLE, claudeCodeStatus, type ClaudeCodeStatus } from '../lib/model';
@@ -174,7 +174,7 @@ export function SettingsView({ settings, ready, onPlacement }: { settings: Setti
       <section>
         <h2>{t('settings.known')}</h2>
         <div className="checks">
-          {Object.keys(LANGUAGES).map((code) => (
+          {KNOWN.map((code) => (
             <label key={code} className="check">
               <input type="checkbox" checked={settings.knownLangs.includes(code)} onChange={() => toggle('knownLangs', code)} />
               {languageLabel(code, true)}
