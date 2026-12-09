@@ -4,6 +4,7 @@
  */
 import Dexie, { type Table } from 'dexie';
 import type { Card } from 'ts-fsrs';
+import { t } from '../i18n';
 import type { ParaAnalysis } from './markup';
 
 export interface Paragraph {
@@ -194,7 +195,7 @@ export async function exportData() {
 }
 
 export async function importData(data: Awaited<ReturnType<typeof exportData>>) {
-  if (data?.format !== 'language-learning/1') throw new Error('Not an export from this app.');
+  if (data?.format !== 'language-learning/1') throw new Error(t('error.notExport'));
   await db.transaction('rw', db.items, db.reviews, db.kv, async () => {
     const current = await getSettings();
     await db.items.bulkPut(data.items);

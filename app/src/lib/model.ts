@@ -5,11 +5,12 @@
  * Two services: OpenRouter, on the reader's own key, and, when the app runs locally with `npm run dev`,
  * Claude Code on the same computer, on the person's Claude subscription (see claude-code.ts).
  */
+import { t } from '../i18n';
 import { getSettings, updateSettings } from './db';
 
 export class MissingKeyError extends Error {
   constructor() {
-    super('Add your OpenRouter key in Settings.');
+    super(t('error.noKey'));
   }
 }
 
@@ -61,14 +62,14 @@ export async function completeWith(provider: 'openrouter' | 'claude-code', model
     if (provider === 'claude-code') return await completeClaudeCode({ ...options, signal }, model);
     return await completeOpenRouter({ ...options, signal }, model);
   } catch (e) {
-    if (timeout.aborted) throw new Error(`The model did not answer within ${TIMEOUT_MS / 60_000} minutes.`);
+    if (timeout.aborted) throw new Error(t('error.timeout', { minutes: TIMEOUT_MS / 60_000 }));
     throw e;
   }
 }
 
 /** The local endpoint streams plain text; a NUL character introduces an error message instead. */
 async function completeClaudeCode({ system, user, signal, onText }: CompleteOptions, model: string): Promise<string> {
-  if (!CLAUDE_CODE_AVAILABLE) throw new Error('Claude Code works only when the app runs locally. Pick OpenRouter in Settings.');
+  if (!CLAUDE_CODE_AVAILABLE) throw new Error(t('error.claudeCodeLocal'));
   const res = await fetch('/api/claude', {
     method: 'POST',
     signal,
@@ -183,6 +184,6 @@ async function completeOpenRouter({ system, user, maxTokens = 16000, signal, onT
     await updateSettings((s) => ({ spend: s.spend + cost }));
   }
   if (streamError) throw new Error(`OpenRouter: ${streamError}`);
-  if (!text) throw new Error('OpenRouter returned no text.');
+  if (!text) throw new Error(t('error.noText'));
   return text;
 }

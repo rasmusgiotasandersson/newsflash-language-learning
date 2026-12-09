@@ -3,6 +3,7 @@
  * which source words each part of the translation renders, with a glossary line for every word and expression
  * (see markup.ts). Paragraphs go in small chunks, several at once, and each answer is saved as it streams in.
  */
+import { t } from '../i18n';
 import { db, needsTranslation, type Article } from './db';
 import { ingestParagraph } from './glossary';
 import { languageName } from './languages';
@@ -186,7 +187,7 @@ export async function analyzeArticle(articleId: string, known: string, concurren
     await setAnalysis(articleId, known, (a) =>
       finished
         ? { ...a, status: 'done', error: undefined }
-        : { ...a, status: 'error', error: errors[0] ?? 'Some paragraphs could not be translated.' },
+        : { ...a, status: 'error', error: errors[0] ?? t('error.someParagraphs') },
     );
   } finally {
     running.delete(runKey);

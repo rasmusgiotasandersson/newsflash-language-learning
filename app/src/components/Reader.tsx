@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db, needsTranslation, updateSettings, type Article, type Settings } from '../lib/db';
 import { findForm, itemKey, recordLookup, setStatus } from '../lib/glossary';
 import { statusLabel } from '../lib/labels';
-import { languageName } from '../lib/languages';
+import { formatDate, languageLabel, posLabel, t } from '../i18n';
 import { formOf, type ParaAnalysis } from '../lib/markup';
 import { fillPronunciations } from '../lib/pronunciation';
 import { fetchTopStory } from '../lib/sources';
@@ -85,21 +85,21 @@ export function Reader({ settings }: { settings: Settings }) {
     <div className="reader">
       <div className="toolbar">
         <button onClick={() => load(0)} disabled={busy}>
-          Top story
+          {t('reader.topStory')}
         </button>
         <button onClick={() => load(storyIndex + 1)} disabled={busy}>
-          Next story
+          {t('reader.nextStory')}
         </button>
         {articles && articles.length > 1 && (
-          <select aria-label="Articles read" value={article?.id ?? ''} onChange={(e) => setSelectedId(e.target.value)}>
+          <select aria-label={t('reader.articlesRead')} value={article?.id ?? ''} onChange={(e) => setSelectedId(e.target.value)}>
             {[...articles].reverse().map((a) => (
               <option key={a.id} value={a.id}>
-                {new Date(a.fetchedAt).toLocaleDateString()} · {a.title.slice(0, 60)}
+                {formatDate(a.fetchedAt)} · {a.title.slice(0, 60)}
               </option>
             ))}
           </select>
         )}
-        {busy && <span className="muted">Fetching…</span>}
+        {busy && <span className="muted">{t('reader.fetching')}</span>}
       </div>
       {error && <p className="error">{error}</p>}
       {article && <ArticleView article={article} known={known} rate={settings.speechRate} />}
@@ -143,16 +143,16 @@ function ArticleView({ article, known, rate }: { article: Article; known: string
         {analysis?.status === 'pending' && (
           <span className="muted">
             {' '}
-            · translating {done}/{article.paragraphs.length}
+            · {t('reader.translating', { done, total: article.paragraphs.length })}
             <Elapsed since={analysis.startedAt} />
           </span>
         )}
       </p>
       {analysis?.status === 'error' && (
         <p className="notice error-notice">
-          Translation failed: {analysis.error}{' '}
+          {t('reader.failed', { error: analysis.error ?? '' })}{' '}
           <button className="link" onClick={() => analyzeArticle(article.id, known)}>
-            Retry
+            {t('reader.retry')}
           </button>
         </p>
       )}
@@ -249,7 +249,7 @@ function ReadAloud({ article, rate, onSentence }: { article: Article; rate: numb
     if (s) document.querySelector(`[data-para="${s.para}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [pos, list, onSentence]);
 
-  if (!voice) return <span className="muted">No {languageName(article.lang)} voice on this device for reading aloud</span>;
+  if (!voice) return <span className="muted">{t('reader.noVoice', { language: languageLabel(article.lang) })}</span>;
   return (
     <span className="player">
       {playing ? (
@@ -259,11 +259,11 @@ function ReadAloud({ article, rate, onSentence }: { article: Article; rate: numb
             setPlaying(false);
           }}
         >
-          Pause
+          {t('reader.pause')}
         </button>
       ) : (
         <button onClick={() => play(pos ?? 0)}>
-          <SpeakerIcon /> {pos === null ? 'Read aloud' : 'Resume'}
+          <SpeakerIcon /> {pos === null ? t('reader.readAloud') : t('reader.resume')}
         </button>
       )}
       {pos !== null && (
@@ -274,10 +274,10 @@ function ReadAloud({ article, rate, onSentence }: { article: Article; rate: numb
             setPos(null);
           }}
         >
-          Stop
+          {t('reader.stop')}
         </button>
       )}
-      <select aria-label="Reading speed" value={rate} 
+      <select aria-label={t('reader.speed')} value={rate} 
         onChange={(e) => {
           const speed = Number(e.target.value);
           void updateSettings({ speechRate: speed });
@@ -405,7 +405,7 @@ function InfoBar({
                   />
                   {spoken && (
                     <span className="base">
-                      <span className="muted">read as</span> <span lang={lang}>{spoken}</span>
+                      <span className="muted">{t('reader.readAs')}</span> <span lang={lang}>{spoken}</span>
                     </span>
                   )}
                 </>
@@ -418,26 +418,26 @@ function InfoBar({
                   <strong lang={lang}>{form}</strong>{' '}
                   <Pronunciation text={form} ipa={g.formIpa ?? findForm(item, form)?.ipa} lang={lang} rate={rate} />
                   <span className="base">
-                    <span className="muted">base form</span> <span lang={lang}>{g.lemma}</span> {lemma}
+                    <span className="muted">{t('reader.baseForm')}</span> <span lang={lang}>{g.lemma}</span> {lemma}
                   </span>
                 </>
               )}
             </div>
             <div>
-              <span className="muted">{g.pos}</span> — {g.meaning}
+              <span className="muted">{posLabel(g.pos)}</span> — {g.meaning}
             </div>
             {item && item.status !== 'ignored' && (
               <div className="actions">
                 <span className="muted">{statusLabel(item.status)}</span>
-                {item.status !== 'known' && <button onClick={() => setStatus(item.key, 'known')}>I know it</button>}
-                {item.status === 'known' && <button onClick={() => setStatus(item.key, item.card ? 'learning' : 'new')}>Practise it</button>}
+                {item.status !== 'known' && <button onClick={() => setStatus(item.key, 'known')}>{t('reader.iKnowIt')}</button>}
+                {item.status === 'known' && <button onClick={() => setStatus(item.key, item.card ? 'learning' : 'new')}>{t('reader.practiseIt')}</button>}
               </div>
             )}
           </div>
         );
       })}
       {pinned && (
-        <button className="close" aria-label="Close" onClick={onClose}>
+        <button className="close" aria-label={t('close')} onClick={onClose}>
           ×
         </button>
       )}

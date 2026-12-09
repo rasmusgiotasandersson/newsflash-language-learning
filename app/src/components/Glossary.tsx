@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { db, type ItemStatus, type Settings } from '../lib/db';
 import { setStatus } from '../lib/glossary';
 import { statusLabel } from '../lib/labels';
+import { formatDate, posLabel, t, tn } from '../i18n';
 import { Pronunciation } from './Speak';
 
 type Filter = 'all' | ItemStatus;
@@ -36,32 +37,32 @@ export function Glossary({ settings }: { settings: Settings }) {
   return (
     <div className="glossary">
       <div className="toolbar">
-        <input type="search" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select aria-label="Show" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
-          <option value="all">All</option>
-          <option value="new">Not practised yet</option>
-          <option value="learning">Practising</option>
-          <option value="known">Known</option>
-          <option value="ignored">Names and numbers</option>
+        <input type="search" placeholder={t('glossary.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <select aria-label={t('glossary.filter')} value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+          <option value="all">{t('glossary.all')}</option>
+          <option value="new">{statusLabel('new')}</option>
+          <option value="learning">{statusLabel('learning')}</option>
+          <option value="known">{statusLabel('known')}</option>
+          <option value="ignored">{t('glossary.namesNumbers')}</option>
         </select>
-        <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-          <option value="recent">Recently met</option>
-          <option value="common">Most common</option>
-          <option value="alpha">A–Z</option>
+        <select aria-label={t('glossary.sort')} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+          <option value="recent">{t('glossary.recent')}</option>
+          <option value="common">{t('glossary.common')}</option>
+          <option value="alpha">{t('glossary.alpha')}</option>
         </select>
-        <span className="muted">{shown.length} words</span>
+        <span className="muted">{tn('glossary.words', shown.length)}</span>
       </div>
       <ul className="entries">
         {shown.slice(0, limit).map((i) => (
           <li key={i.key}>
             <div className="head">
               <strong lang={lang}>{i.lemma}</strong> <Pronunciation text={i.lemma} ipa={i.ipa} lang={lang} rate={settings.speechRate} />{' '}
-              <span className="muted">{i.pos}</span>
+              <span className="muted">{posLabel(i.pos)}</span>
             </div>
             <div className="meaning">
               {i.spoken && (
                 <span lang={lang}>
-                  <span className="muted">read as</span> {i.spoken}
+                  <span className="muted">{t('reader.readAs')}</span> {i.spoken}
                   {' · '}
                 </span>
               )}
@@ -69,7 +70,7 @@ export function Glossary({ settings }: { settings: Settings }) {
             </div>
             {!!i.forms?.length && (
               <div className="forms">
-                <span className="muted">Forms met:</span>{' '}
+                <span className="muted">{t('glossary.forms')}</span>{' '}
                 {i.forms.map((f) => (
                   <span key={f.text} className="form" lang={lang}>
                     {f.text} <Pronunciation text={f.text} ipa={f.ipa} lang={lang} rate={settings.speechRate} />
@@ -78,24 +79,24 @@ export function Glossary({ settings }: { settings: Settings }) {
               </div>
             )}
             <div className="side">
-              <select aria-label={`Status of ${i.lemma}`} value={i.status} onChange={(e) => setStatus(i.key, e.target.value as ItemStatus)}>
+              <select aria-label={t('glossary.statusOf', { word: i.lemma })} value={i.status} onChange={(e) => setStatus(i.key, e.target.value as ItemStatus)}>
                 {(['new', 'learning', 'known', 'ignored'] as ItemStatus[])
                   .filter((s) => s !== 'learning' || i.card)
                   .map((s) => (
                     <option key={s} value={s}>
-                      {statusLabel(s).replace(' (name or number)', '')}
+                      {s === 'ignored' ? t('status.ignoredShort') : statusLabel(s)}
                     </option>
                   ))}
               </select>
               <span className="muted small">
-                met in {i.encounters} {i.encounters === 1 ? 'article' : 'articles'}
-                {i.due && i.status === 'learning' ? ` · next ${new Date(i.due).toLocaleDateString()}` : ''}
+                {tn('glossary.metIn', i.encounters)}
+                {i.due && i.status === 'learning' ? ` · ${t('glossary.next', { date: formatDate(i.due) })}` : ''}
               </span>
             </div>
           </li>
         ))}
       </ul>
-      {shown.length > limit && <button onClick={() => setLimit(limit + PAGE)}>Show more</button>}
+      {shown.length > limit && <button onClick={() => setLimit(limit + PAGE)}>{t('glossary.more')}</button>}
     </div>
   );
 }

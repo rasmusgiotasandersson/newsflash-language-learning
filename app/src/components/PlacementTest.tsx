@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { updateSettings, type Settings } from '../lib/db';
 import { applyThreshold } from '../lib/glossary';
 import { levelLabel } from '../lib/labels';
-import { languageName } from '../lib/languages';
+import { languageLabel, t } from '../i18n';
 import { generateWords, Staircase, TRIALS, type PlacementWord } from '../lib/placement';
 
 type Phase = 'intro' | 'loading' | 'testing' | 'result';
@@ -28,7 +28,7 @@ export function PlacementTest({ lang, settings, onDone }: { lang: string; settin
     setError(null);
     try {
       const words = await generateWords(lang, settings.activeKnown);
-      if (words.length < TRIALS) throw new Error('The word list came back too short. Try again.');
+      if (words.length < TRIALS) throw new Error(t('placement.tooShort'));
       stair.current = new Staircase(words);
       setWord(stair.current.next());
       setRevealed(false);
@@ -52,46 +52,42 @@ export function PlacementTest({ lang, settings, onDone }: { lang: string; settin
     }
   };
 
-  const name = languageName(lang);
+  const name = languageLabel(lang);
   return (
     <div className="placement">
       {phase === 'intro' && (
         <div className="card">
-          <h2>Level test: {name}</h2>
-          <p>
-            You'll see {TRIALS} {name} words, one at a time, getting rarer or more common depending on your answers. Think of what each means, turn
-            it, and say honestly whether you knew it. Words at about your level and more common ones will then count as known, so practice starts
-            where you are. Your practice keeps adjusting this afterwards.
-          </p>
+          <h2>{t('placement.title', { language: name })}</h2>
+          <p>{t('placement.intro', { n: TRIALS, language: name })}</p>
           {error && <p className="error">{error}</p>}
           <div className="answers">
-            <button onClick={onDone}>Cancel</button>
-            <button onClick={() => finish(7.5)}>Skip: I'm a beginner</button>
+            <button onClick={onDone}>{t('placement.cancel')}</button>
+            <button onClick={() => finish(7.5)}>{t('placement.skip')}</button>
             <button className="good" onClick={start}>
-              Start
+              {t('placement.start')}
             </button>
           </div>
         </div>
       )}
-      {phase === 'loading' && <p className="muted">Preparing words…</p>}
+      {phase === 'loading' && <p className="muted">{t('placement.preparing')}</p>}
       {phase === 'testing' && word && (
         <>
           <p className="muted counts">
-            {asked + 1} of {TRIALS}
+            {t('placement.progress', { n: asked + 1, total: TRIALS })}
           </p>
           <div className="card" onClick={() => setRevealed(true)}>
             <div className="lemma" lang={lang}>
               {word.word}
             </div>
-            {revealed ? <div className="meaning">{word.meaning}</div> : <button className="flip">Show</button>}
+            {revealed ? <div className="meaning">{word.meaning}</div> : <button className="flip">{t('show')}</button>}
           </div>
           {revealed && (
             <div className="answers">
               <button className="again" onClick={() => record(false)}>
-                Didn't know it
+                {t('placement.didntKnow')}
               </button>
               <button className="good" onClick={() => record(true)}>
-                Knew it
+                {t('placement.knew')}
               </button>
             </div>
           )}
@@ -99,14 +95,13 @@ export function PlacementTest({ lang, settings, onDone }: { lang: string; settin
       )}
       {phase === 'result' && (
         <div className="card">
-          <h2>{name}: {levelLabel(threshold)}</h2>
-          <p>
-            Words as common as frequency level {threshold.toFixed(1)} or more common now count as known. The scale runs from 7 (the most common words)
-            down to 1 (very rare ones). You can mark any word for practice in the glossary or while reading.
-          </p>
+          <h2>
+            {languageLabel(lang, true)}: {levelLabel(threshold)}
+          </h2>
+          <p>{t('placement.result', { level: threshold.toFixed(1) })}</p>
           <div className="answers">
             <button className="good" onClick={onDone}>
-              Done
+              {t('placement.done')}
             </button>
           </div>
         </div>

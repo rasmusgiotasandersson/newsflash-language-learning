@@ -3,6 +3,7 @@
  * browser, so only sources that allow cross-origin fetching can be used (see PROJECT.md, Platform).
  */
 import { Readability } from '@mozilla/readability';
+import { languageLabel, t } from '../i18n';
 import type { Paragraph } from './db';
 
 export interface FetchedArticle {
@@ -26,7 +27,7 @@ function htmlToText(html: string): string {
 
 async function getText(url: string): Promise<string> {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
+  if (!res.ok) throw new Error(t('error.answered', { host: new URL(url).host, status: res.status }));
   return res.text();
 }
 
@@ -41,7 +42,7 @@ const tagesschau: Source = {
       return n.type === 'story' && texts >= 4 && !/liveblog|newsticker|eilmeldung/.test(url);
     });
     const n = stories[index];
-    if (!n) throw new Error('No more stories today.');
+    if (!n) throw new Error(t('error.noMoreStories'));
     const paragraphs: Paragraph[] = [{ kind: 'h', text: clean(n.title) }];
     for (const c of n.content) {
       if (c.type !== 'text' && c.type !== 'headline') continue;
@@ -85,7 +86,7 @@ const franceinfo: Source = {
     const feed = new DOMParser().parseFromString(await getText('https://www.franceinfo.fr/titres.rss'), 'text/xml');
     const items = [...feed.querySelectorAll('item')];
     const item = items[index];
-    if (!item) throw new Error('No more stories today.');
+    if (!item) throw new Error(t('error.noMoreStories'));
     const url = (item.querySelector('link')?.textContent ?? '').split('#')[0];
     const doc = new DOMParser().parseFromString(await getText(url), 'text/html');
     const title = clean(doc.querySelector('h1')?.textContent ?? item.querySelector('title')?.textContent ?? '');
@@ -97,7 +98,7 @@ const franceinfo: Source = {
       }))
       .filter((p) => p.text.length > 1);
     if (body.length < 2) body = readabilityParagraphs(doc, url);
-    if (!body.length) throw new Error('Could not read the article page.');
+    if (!body.length) throw new Error(t('error.unreadable'));
     const paragraphs: Paragraph[] = [{ kind: 'h', text: title }, ...body];
     return { source: this.name, url, title, paragraphs };
   },
@@ -107,6 +108,6 @@ export const SOURCES: Record<string, Source> = { de: tagesschau, fr: franceinfo 
 
 export async function fetchTopStory(lang: string, index = 0): Promise<FetchedArticle> {
   const source = SOURCES[lang];
-  if (!source) throw new Error(`No news source for ${lang} yet.`);
+  if (!source) throw new Error(t('error.noSource', { language: languageLabel(lang) }));
   return source.fetch(index);
 }

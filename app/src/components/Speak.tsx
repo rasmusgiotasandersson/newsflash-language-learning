@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { speak, useVoice } from '../lib/speech';
 
 export function SpeakerIcon() {
@@ -16,8 +17,8 @@ export function SpeakButton({ text, lang, rate = 1 }: { text: string; lang: stri
   return (
     <button
       className="speak"
-      aria-label={`Say “${text}”`}
-      title="Say it"
+      aria-label={t('speak.label', { text })}
+      title={t('speak.title')}
       onClick={(e) => {
         e.stopPropagation();
         speak(text, voice, rate);

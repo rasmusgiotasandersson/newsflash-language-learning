@@ -6,15 +6,10 @@ import { Practice } from './components/Practice';
 import { Reader } from './components/Reader';
 import { SettingsView } from './components/SettingsView';
 import { getSettings, updateSettings } from './lib/db';
-import { languageName } from './lib/languages';
+import { languageLabel, setUiLanguage, t } from './i18n';
 
 type Tab = 'read' | 'practice' | 'glossary' | 'settings';
-const TABS: [Tab, string][] = [
-  ['read', 'Read'],
-  ['practice', 'Practise'],
-  ['glossary', 'Glossary'],
-  ['settings', 'Settings'],
-];
+const TABS: Tab[] = ['read', 'practice', 'glossary', 'settings'];
 
 export default function App() {
   const settings = useLiveQuery(getSettings, []);
@@ -27,6 +22,9 @@ export default function App() {
   }, [settings, ready]);
 
   if (!settings) return null;
+  // The interface speaks the language the reader translates into. Every view re-renders with the app, so a
+  // change of language shows everywhere at once.
+  setUiLanguage(settings.activeKnown);
 
   if (placementLang) {
     return (
@@ -39,38 +37,38 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <div className="brand">Language learning</div>
+        <div className="brand">{t('brand')}</div>
         {ready && (
           <div className="pair">
             <select
-              aria-label="Language you are learning"
+              aria-label={t('header.learning')}
               value={settings.activeLearning}
               onChange={(e) => updateSettings({ activeLearning: e.target.value })}
             >
               {settings.learningLangs.map((l) => (
                 <option key={l} value={l}>
-                  {languageName(l)}
+                  {languageLabel(l, true)}
                 </option>
               ))}
             </select>
             <span aria-hidden>→</span>
             <select
-              aria-label="Language to translate into"
+              aria-label={t('header.known')}
               value={settings.activeKnown}
               onChange={(e) => updateSettings({ activeKnown: e.target.value })}
             >
               {settings.knownLangs.map((l) => (
                 <option key={l} value={l}>
-                  {languageName(l)}
+                  {languageLabel(l, true)}
                 </option>
               ))}
             </select>
           </div>
         )}
         <nav className="tabs">
-          {TABS.map(([id, label]) => (
+          {TABS.map((id) => (
             <button key={id} className={tab === id ? 'active' : ''} disabled={!ready && id !== 'settings'} onClick={() => setTab(id)}>
-              {label}
+              {t(`tab.${id}`)}
             </button>
           ))}
         </nav>

@@ -1,15 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useState } from 'react';
 import type { Item, Settings } from '../lib/db';
-import { languageName } from '../lib/languages';
+import { languageLabel, posLabel, t, tn } from '../i18n';
 import { answer, nextCard, queueState, type Answer } from '../lib/scheduler';
 import { Pronunciation } from './Speak';
 
-const ANSWERS: [Answer, string][] = [
-  ['again', "Didn't get it"],
-  ['hard', 'Barely got it'],
-  ['good', 'Got it'],
-];
+const ANSWERS: Answer[] = ['again', 'hard', 'good'];
 
 export function Practice({ settings, onPlacement }: { settings: Settings; onPlacement: (lang: string) => void }) {
   const lang = settings.activeLearning;
@@ -46,7 +42,7 @@ export function Practice({ settings, onPlacement }: { settings: Settings; onPlac
         e.preventDefault();
         setFlipped(true);
       } else if (flipped && ['1', '2', '3'].includes(e.key)) {
-        void respond(ANSWERS[Number(e.key) - 1][0]);
+        void respond(ANSWERS[Number(e.key) - 1]);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -59,22 +55,22 @@ export function Practice({ settings, onPlacement }: { settings: Settings; onPlac
     <div className="practice">
       {!placement && (
         <p className="notice">
-          Take the short level test, so words you already know in {languageName(lang)} skip practice.{' '}
+          {t('practice.placement', { language: languageLabel(lang) })}{' '}
           <button className="link" onClick={() => onPlacement(lang)}>
-            Take the test
+            {t('practice.takeTest')}
           </button>
         </p>
       )}
       {state && (
         <p className="muted counts">
-          {state.due} due · {state.newLeft} new left today · {state.learning} practising · {state.known} known
+          {t('practice.counts', { due: state.due, newLeft: state.newLeft, learning: state.learning, known: state.known })}
         </p>
       )}
       {card === null && (
         <div className="card done">
-          <p>Nothing more to practise right now.</p>
+          <p>{t('practice.nothing')}</p>
           <p className="muted">
-            {state?.fresh ? `${state.fresh} words wait to be introduced; up to ${settings.newPerDay} a day.` : 'Read an article to fill the glossary.'}
+            {state?.fresh ? tn('practice.waiting', state.fresh, { perDay: settings.newPerDay }) : t('practice.readToFill')}
           </p>
         </div>
       )}
@@ -86,7 +82,7 @@ export function Practice({ settings, onPlacement }: { settings: Settings; onPlac
           <div className="pronunciation">
             <Pronunciation text={card.lemma} ipa={card.ipa} lang={lang} rate={settings.speechRate} />
           </div>
-          <div className="muted">{card.pos}</div>
+          <div className="muted">{posLabel(card.pos)}</div>
           {card.contexts[0] && <ContextSentence item={card} lang={lang} />}
           {flipped ? (
             <div className="back">
@@ -94,22 +90,22 @@ export function Practice({ settings, onPlacement }: { settings: Settings; onPlac
               {card.contexts[0]?.rendering[known] &&
                 card.contexts[0].rendering[known].toLowerCase() !== (card.meanings[known] ?? '').toLowerCase() && (
                 <div className="muted">
-                  here: <em>{card.contexts[0].rendering[known]}</em>
+                  {t('practice.here')} <em>{card.contexts[0].rendering[known]}</em>
                 </div>
               )}
             </div>
           ) : (
             <button className="flip" onClick={() => setFlipped(true)}>
-              Show
+              {t('show')}
             </button>
           )}
         </div>
       )}
       {card && flipped && (
         <div className="answers">
-          {ANSWERS.map(([a, label], i) => (
+          {ANSWERS.map((a, i) => (
             <button key={a} className={a} onClick={() => respond(a)}>
-              {label}
+              {t(`answer.${a}`)}
               <kbd>{i + 1}</kbd>
             </button>
           ))}
