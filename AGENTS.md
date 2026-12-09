@@ -7,6 +7,7 @@ Process rules — how to work here — live in the kit: [.hemvist/AGENTS.md](.he
 Rules that apply to this project only and add to the kit's. Keep process in `.hemvist/`; keep substance in `PROJECT.md` and its documents.
 
 - Write the project's documents for any reader of the app. The owner's own languages, media habits and other personal details are context for the agent and stay out of them.
+- Build and settle each feature for the languages the owner can check before extending it to others. Any step that widens what a request covers, such as more languages, sources or platforms, is the owner's call: ask before taking it, and say what it would cost to build and to keep up.
 
 <!-- BEGIN GENERATED AGENT CONTEXT -->
 ## Preloaded project context
