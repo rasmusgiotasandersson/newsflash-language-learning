@@ -387,10 +387,29 @@ function InfoBar({
         const item = items?.[i];
         const lemma = <Pronunciation text={g.lemma} ipa={g.ipa ?? item?.ipa} lang={lang} rate={rate} />;
         const isLemma = !form || form.toLocaleLowerCase() === g.lemma.toLocaleLowerCase();
+        // A number is shown as written, with how it is read here: the lemma, or for an older translation,
+        // the reading filled in on the glossary item.
+        const inDigits = /\d/.test(g.lemma);
+        const spoken = g.pos === 'num' ? (inDigits ? item?.spoken : g.lemma) : undefined;
         return (
           <div key={g.lemma} className="gloss">
             <div>
-              {isLemma ? (
+              {g.pos === 'num' ? (
+                <>
+                  <strong lang={lang}>{form || g.lemma}</strong>{' '}
+                  <Pronunciation
+                    text={spoken ?? form ?? g.lemma}
+                    ipa={g.formIpa ?? (inDigits ? item?.ipa : findForm(item, form)?.ipa ?? g.ipa)}
+                    lang={lang}
+                    rate={rate}
+                  />
+                  {spoken && (
+                    <span className="base">
+                      <span className="muted">read as</span> <span lang={lang}>{spoken}</span>
+                    </span>
+                  )}
+                </>
+              ) : isLemma ? (
                 <>
                   <strong lang={lang}>{g.lemma}</strong> {lemma}
                 </>

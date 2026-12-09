@@ -49,7 +49,7 @@ Rules for G: one line per unit of the source paragraph, and every source word in
 words|lemma|part of speech|meaning|frequency|lemma pronunciation|pronunciation in the text
 - words: the unit's words copied exactly as they appear in the input, each with its number, such as Landtag{2} or tritt{4} an{8}.
 - A unit is one word, or several words that together mean something their parts don't: an idiom, a fixed expression, a phrasal or reflexive verb, a separable verb, a compound tense, a name of several words. Its words may be apart in the sentence, as in tritt{4} ... an{8}.
-- lemma: the dictionary form in ${S}. Verbs in the infinitive (separable verbs joined), nouns in the singular with their definite article if ${S} has grammatical gender, expressions in their canonical form.
+- lemma: the dictionary form in ${S}. Verbs in the infinitive (separable verbs joined), nouns in the singular with their definite article if ${S} has grammatical gender, expressions in their canonical form. For a number written in digits, the lemma is the number written out in ${S} words as it is read aloud here, in the form the sentence needs (an ordinal, a year, an inflected form).
 - part of speech: noun, verb, adj, adv, prep, conj, pron, det, num, expr, or name (people, places, organisations).
 - meaning: a short ${T} gloss of the meaning in this context, dictionary style.
 - frequency: your estimate of how common the lemma is in general ${S}, on the Zipf scale from 1 (very rare) to 7 (the most common words), with one decimal.

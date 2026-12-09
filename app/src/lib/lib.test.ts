@@ -4,7 +4,7 @@ import type { Item } from './db';
 import { contextOf, formOf, numbered, parseResponse, renderingOf, srcText, tokenize } from './markup';
 import { parseWords, Staircase, TRIALS } from './placement';
 import { sentences } from './speech';
-import { parsePronunciations } from './pronunciation';
+import { parseNumbers, parsePronunciations } from './pronunciation';
 import { newScore } from './scheduler';
 import { chunk } from './translate';
 
@@ -81,6 +81,15 @@ describe('filling in pronunciations', () => {
     expect(p.get('der landtag')).toBe('/deːɐ̯ ˈlantˌtaːk/');
     expect(p.get('sich entschließen')).toBe('/zɪç ɛntˈʃliːsn̩/');
     expect(p.size).toBe(2);
+  });
+});
+
+describe('numbers', () => {
+  it('reads how numbers are read, with their pronunciation', () => {
+    const n = parseNumbers('44|vierundvierzig|/ˈfiːɐ̯ʊntˈfiːɐ̯t͡sɪç/\n3|dritten\nnonsense|line');
+    expect(n.get('44')).toEqual({ spoken: 'vierundvierzig', ipa: '/ˈfiːɐ̯ʊntˈfiːɐ̯t͡sɪç/' });
+    expect(n.get('3')).toEqual({ spoken: 'dritten' });
+    expect(n.size).toBe(2);
   });
 });
 

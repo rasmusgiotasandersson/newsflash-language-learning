@@ -58,7 +58,15 @@ export function Glossary({ settings }: { settings: Settings }) {
               <strong lang={lang}>{i.lemma}</strong> <Pronunciation text={i.lemma} ipa={i.ipa} lang={lang} rate={settings.speechRate} />{' '}
               <span className="muted">{i.pos}</span>
             </div>
-            <div className="meaning">{i.meanings[known] ?? Object.values(i.meanings)[0]}</div>
+            <div className="meaning">
+              {i.spoken && (
+                <span lang={lang}>
+                  <span className="muted">read as</span> {i.spoken}
+                  {' · '}
+                </span>
+              )}
+              {i.meanings[known] ?? Object.values(i.meanings)[0]}
+            </div>
             {!!i.forms?.length && (
               <div className="forms">
                 <span className="muted">Forms met:</span>{' '}

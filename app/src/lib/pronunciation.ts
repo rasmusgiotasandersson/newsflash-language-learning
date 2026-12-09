@@ -53,6 +53,44 @@ async function collectForms(lang: string) {
 /** The spellings an item lacks: its lemma's and its forms'. */
 const missingOf = (i: Item) => [...(i.ipa ? [] : [i.lemma]), ...(i.forms ?? []).filter((f) => !f.ipa).map((f) => f.text)];
 
+/** Reads "44|vierundvierzig|/ˈfiːɐ̯ʊntˈfiːɐ̯t͡sɪç/" lines: a number, how it is read, and its pronunciation. */
+export function parseNumbers(text: string): Map<string, { spoken: string; ipa?: string }> {
+  const out = new Map<string, { spoken: string; ipa?: string }>();
+  for (const line of text.split('\n')) {
+    const [num, spoken, ipa] = line.split('|').map((s) => s.trim());
+    if (num && spoken && /\d/.test(num)) out.set(num, { spoken, ...(ipa && /^[/[]/.test(ipa) ? { ipa } : {}) });
+  }
+  return out;
+}
+
+/** Numbers met before numbers were written out get how they are read, from the sentence they were met in. */
+async function fillNumbers(lang: string) {
+  const numbers = await db.items
+    .where('lang')
+    .equals(lang)
+    .filter((i) => i.pos === 'num' && /\d/.test(i.lemma) && !i.spoken && !asked.has(i.key))
+    .toArray();
+  for (let k = 0; k < numbers.length; k += BATCH) {
+    const batch = numbers.slice(k, k + BATCH);
+    for (const i of batch) asked.add(i.key);
+    const text = await complete({
+      system: `Each line of input is a number from a ${languageName(lang)} text, a vertical bar, and the sentence it stood in. For each, write one line: the number exactly as given, a vertical bar, the number written out in ${languageName(lang)} words as it is read aloud in that sentence (an ordinal, a year or an inflected form where the sentence needs one), a vertical bar, and that reading in IPA between slashes:
+<number>|<words>|/<IPA>/
+Write nothing else.`,
+      user: batch.map((i) => `${i.lemma}|${i.contexts[0]?.sentence ?? ''}`).join('\n'),
+      maxTokens: 8000,
+    });
+    const found = parseNumbers(text);
+    await db.transaction('rw', db.items, async () => {
+      for (const i of batch) {
+        const n = found.get(i.lemma);
+        // The pronunciation follows the reading: an earlier one may be of the bare number, sechzehn for sechzehnten.
+        if (n) await db.items.update(i.key, { spoken: n.spoken, ...(n.ipa ? { ipa: n.ipa } : {}) });
+      }
+    });
+  }
+}
+
 export async function fillPronunciations(lang: string): Promise<void> {
   if (running.has(lang)) return;
   running.add(lang);
@@ -61,6 +99,7 @@ export async function fillPronunciations(lang: string): Promise<void> {
       collected.add(lang);
       await collectForms(lang);
     }
+    await fillNumbers(lang);
     for (;;) {
       const batch: { key: string; text: string }[] = [];
       await db.items
@@ -68,7 +107,7 @@ export async function fillPronunciations(lang: string): Promise<void> {
         .equals(lang)
         .until(() => batch.length >= BATCH)
         .each((i) => {
-          if (i.pos === 'num') return;
+          if (i.pos === 'num' && /\d/.test(i.lemma)) return;
           for (const text of missingOf(i)) {
             const id = `${i.key}|${text.toLocaleLowerCase()}`;
             if (!asked.has(id) && batch.length < BATCH) {

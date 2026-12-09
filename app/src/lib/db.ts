@@ -66,6 +66,8 @@ export interface Item {
   zipf: number;
   /** Pronunciation in IPA. */
   ipa?: string;
+  /** For a number in digits met before numbers were written out: how it is read, in words. */
+  spoken?: string;
   /** The forms it has been met in, as they stood in the text, with their pronunciation once known. */
   forms?: Form[];
   /** Meaning in context, by known-language code. */
