@@ -37,9 +37,11 @@ export function Reader({ settings }: { settings: Settings }) {
       setError(null);
       try {
         const fetched = await fetchTopStory(lang, index);
-        // Keep an article that has a finished translation; refetch one that never finished.
+        // Keep the stored article, with its translations, unless the publisher has since changed the text and
+        // it has no finished translation. Replacing it while it is being translated would lose the translation.
         const stored = await db.articles.get(fetched.url);
-        if (!stored || !Object.values(stored.analyses).some((a) => a.status === 'done')) {
+        const changed = JSON.stringify(stored?.paragraphs) !== JSON.stringify(fetched.paragraphs);
+        if (!stored || (changed && !Object.values(stored.analyses).some((a) => a.status === 'done'))) {
           await db.articles.put({ ...fetched, id: fetched.url, lang, fetchedAt: stored?.fetchedAt ?? Date.now(), analyses: {} });
         }
         setSelectedId(fetched.url);
