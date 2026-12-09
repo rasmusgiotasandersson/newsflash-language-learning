@@ -1,15 +1,15 @@
 """Shared by update.py, contribute.py, bootstrap.py and new_project.py. Standard library only.
 
-A project's kit is the .soredia/ folder. Where it came from is recorded inside it, in .soredia/upstream (git-config format):
-    [upstream] url = <address of the upstream>   commit = <upstream commit .soredia/ was last synced to>
+A project's kit is the .hemvist/ folder. Where it came from is recorded inside it, in .hemvist/upstream (git-config format):
+    [upstream] url = <address of the upstream>   commit = <upstream commit .hemvist/ was last synced to>
 The upstream is the repository the kit is taken from and improvements are sent back to. A repo without the file is
-an upstream itself: its .soredia/ is the source.
+an upstream itself: its .hemvist/ is the source.
 """
 import subprocess
 import sys
 from pathlib import Path
 
-KIT = ".soredia"
+KIT = ".hemvist"
 SOURCE_FILE = f"{KIT}/upstream"
 REMOTE = "upstream"
 

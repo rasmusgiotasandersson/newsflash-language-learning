@@ -1,8 +1,8 @@
 #!/usr/bin/env -S uv run --script
 """Preload canonical project documents into root AGENTS.md for agents without imports.
 
-Run `uv run .soredia/scripts/sync_agent_context.py` after editing PROJECT.md or
-.soredia/AGENTS.md. `--check --staged` is used by pre-commit to validate the
+Run `uv run .hemvist/scripts/sync_agent_context.py` after editing PROJECT.md or
+.hemvist/AGENTS.md. `--check --staged` is used by pre-commit to validate the
 committed versions, not merely the working tree.
 """
 import subprocess
@@ -11,7 +11,7 @@ from pathlib import Path
 
 START = "<!-- BEGIN GENERATED AGENT CONTEXT -->"
 END = "<!-- END GENERATED AGENT CONTEXT -->"
-SOURCES = (".soredia/AGENTS.md", "PROJECT.md")
+SOURCES = (".hemvist/AGENTS.md", "PROJECT.md")
 
 
 def strip_generated(text):
@@ -59,11 +59,11 @@ def main():
         if check:
             if actual != expected:
                 print("Generated agent context in AGENTS.md is stale.")
-                print("Run: uv run .soredia/scripts/sync_agent_context.py")
+                print("Run: uv run .hemvist/scripts/sync_agent_context.py")
                 return 1
             return 0
         (root / "AGENTS.md").write_text(expected, encoding="utf-8")
-        print("Updated generated context in AGENTS.md from .soredia/AGENTS.md and PROJECT.md.")
+        print("Updated generated context in AGENTS.md from .hemvist/AGENTS.md and PROJECT.md.")
         return 0
     except (OSError, ValueError) as exc:
         print(f"Cannot sync agent context: {exc}", file=sys.stderr)

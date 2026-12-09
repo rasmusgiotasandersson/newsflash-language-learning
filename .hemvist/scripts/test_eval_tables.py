@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-.soredia/scripts/test_eval_tables.py
+.hemvist/scripts/test_eval_tables.py
 
-Run with: uv run .soredia/scripts/test_eval_tables.py
+Run with: uv run .hemvist/scripts/test_eval_tables.py
 """
 
 import unittest

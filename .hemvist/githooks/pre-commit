@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --script
-"""Pre-commit checks for this repo. Activate once per clone with: uv run .soredia/bootstrap.py
+"""Pre-commit checks for this repo. Activate once per clone with: uv run .hemvist/bootstrap.py
 (Git runs this file itself, through uv, so no particular `python` name has to exist on your PATH.)"""
 import os
 import shutil
@@ -18,18 +18,18 @@ def main():
         print("uv is missing, so the checks cannot run. Install it from https://docs.astral.sh/uv/getting-started/installation/")
         return 1
 
-    # A commit may change .soredia/ or the project's own files, never both: .soredia/ commits are sent
+    # A commit may change .hemvist/ or the project's own files, never both: .hemvist/ commits are sent
     # upstream as pull requests, so their messages must describe only the kit.
-    staged = [f for f in git("diff", "--cached", "--name-only", "-z").split("\0") if f and f != ".soredia/upstream"]   # the version record may ride along
-    if any(f.startswith(".soredia/") for f in staged) and any(not f.startswith(".soredia/") for f in staged):
-        print("This commit changes both .soredia/ and project files:")
+    staged = [f for f in git("diff", "--cached", "--name-only", "-z").split("\0") if f and f != ".hemvist/upstream"]   # the version record may ride along
+    if any(f.startswith(".hemvist/") for f in staged) and any(not f.startswith(".hemvist/") for f in staged):
+        print("This commit changes both .hemvist/ and project files:")
         print("\n".join("  " + f for f in staged))
-        print("\nCommit the .soredia/ changes on their own, then the rest.")
+        print("\nCommit the .hemvist/ changes on their own, then the rest.")
         return 1
 
     if any(f in {"AGENTS.md", "PROJECT.md"} for f in staged):
         print("Checking generated agent context is current...")
-        if subprocess.run(["uv", "run", ".soredia/scripts/sync_agent_context.py", "--check", "--staged"]).returncode:
+        if subprocess.run(["uv", "run", ".hemvist/scripts/sync_agent_context.py", "--check", "--staged"]).returncode:
             print("\nRegenerate context, stage the affected files, and commit again.")
             return 1
 
@@ -39,10 +39,10 @@ def main():
             formula_files.append(f)
     if formula_files:
         print("Checking formula-backed tables are up to date:", " ".join(formula_files))
-        status = subprocess.run(["uv", "run", ".soredia/scripts/eval_tables.py", "--check", *formula_files]).returncode
+        status = subprocess.run(["uv", "run", ".hemvist/scripts/eval_tables.py", "--check", *formula_files]).returncode
         if status == 1:
             print("\nStale table(s) detected. Run:")
-            print("  uv run .soredia/scripts/eval_tables.py " + " ".join(formula_files))
+            print("  uv run .hemvist/scripts/eval_tables.py " + " ".join(formula_files))
             print("then re-stage and commit again.")
             return 1
         if status:
@@ -50,7 +50,7 @@ def main():
             return 1
 
     # Tests print their own negative-case messages, so show their output only when one fails.
-    for test in (".soredia/scripts/test_eval_tables.py", ".soredia/scripts/test_links.py"):
+    for test in (".hemvist/scripts/test_eval_tables.py", ".hemvist/scripts/test_links.py", ".hemvist/modules/design/test_contrast.py"):
         r = subprocess.run(["uv", "run", test], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode:
             print(r.stdout + r.stderr + f"\nTest failed: {test}")

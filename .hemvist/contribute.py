@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Send improvements you committed to .soredia/ back to the upstream. Run from the project:
-    uv run .soredia/contribute.py
+"""Send improvements you committed to .hemvist/ back to the upstream. Run from the project:
+    uv run .hemvist/contribute.py
 
-Your commits that touched .soredia/ are applied, with their messages, to a new branch cut from the upstream's
+Your commits that touched .hemvist/ are applied, with their messages, to a new branch cut from the upstream's
 latest master and pushed. A github.com upstream gets a fork and a pull request (needs the GitHub CLI, signed in
 with `gh auth login`; untested). Any other address gets the branch to review and merge.
 """
@@ -18,7 +18,7 @@ from lib import KIT, REMOTE, SOURCE_FILE, die, ensure_remote, git, require_proje
 def main():
     root = require_project()
     if git("status", "--porcelain", "--", KIT, cwd=root).strip():
-        die("Commit your changes to .soredia/ first.")
+        die("Commit your changes to .hemvist/ first.")
     ensure_remote(root)
     url = source_get("url", root)
     base = os.environ.get("UPSTREAM_REF", "master")
@@ -26,7 +26,7 @@ def main():
     if not tip:
         die(f"The upstream has no '{base}' branch.")
 
-    # What to send: commits that changed .soredia/ (not updates), after the last contribution.
+    # What to send: commits that changed .hemvist/ (not updates), after the last contribution.
     r = subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/{REMOTE}/contributed"], cwd=root, capture_output=True, text=True)
     since = r.stdout.strip()
     log = ["log", "--reverse", "--no-merges", "--format=%H", f"{since}..HEAD" if since else "HEAD", "--", KIT]
@@ -36,12 +36,12 @@ def main():
         files = [f for f in files if f]
         if SOURCE_FILE in files:
             continue
-        if any(not f.startswith(".soredia/") for f in files):
-            die(f"Commit {git('log', '-1', '--format=%h %s', c, cwd=root).strip()} changes .soredia/ and other files. "
+        if any(not f.startswith(".hemvist/") for f in files):
+            die(f"Commit {git('log', '-1', '--format=%h %s', c, cwd=root).strip()} changes .hemvist/ and other files. "
                 f"Split it so the {KIT}/ part stands alone.")
         commits.append(c)
     if not commits:
-        print("No new commits to .soredia/ to send.")
+        print("No new commits to .hemvist/ to send.")
         return
 
     from datetime import datetime
@@ -54,7 +54,7 @@ def main():
             patch = subprocess.run(["git", "diff", "--binary", f"{c}^", c, "--", KIT, f":(exclude){SOURCE_FILE}"], cwd=root, capture_output=True).stdout
             if subprocess.run(["git", "apply", "--3way", "--index"], cwd=wt, input=patch).returncode:
                 die(f"Commit {git('log', '-1', '--format=%h %s', c, cwd=root).strip()} does not apply to the upstream's latest version. "
-                    "Run .soredia/update.py first, then try again.")
+                    "Run .hemvist/update.py first, then try again.")
             if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=wt).returncode == 0:
                 continue   # already in the upstream
             git("commit", "-q", "--no-verify", "-C", c, cwd=wt)

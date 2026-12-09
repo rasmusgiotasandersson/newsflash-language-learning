@@ -2,7 +2,7 @@
 """End-to-end test of the template's own workflow: create a project from a clone, update it, contribute back, and the
 guards. It needs git and uv, takes about a minute, and runs only in the template repo (the one with new_project.py).
 
-Run with: uv run .soredia/scripts/test_flow.py        (commit your changes first: the test clones what is committed)
+Run with: uv run .hemvist/scripts/test_flow.py        (commit your changes first: the test clones what is committed)
 """
 import os
 import shutil
@@ -63,49 +63,49 @@ class TestTemplateFlow(unittest.TestCase):
         r = self.convert(proj)
         self.assertEqual(r.returncode, 0, r.stderr)
         top = {p.name for p in proj.iterdir()}
-        self.assertTrue({".soredia", "AGENTS.md", "CLAUDE.md", "PROJECT.md"} <= top)
-        self.assertTrue((proj / ".soredia" / "upstream").is_file())               # the pin lives in the kit
+        self.assertTrue({".hemvist", "AGENTS.md", "CLAUDE.md", "PROJECT.md"} <= top)
+        self.assertTrue((proj / ".hemvist" / "upstream").is_file())               # the pin lives in the kit
         self.assertFalse({"new_project.py", "README.md"} & top)   # the template's own root files are gone
         self.assertEqual(len(git("log", "--oneline", cwd=proj).split("\n")) - 1, 1)
         self.assertGreater(len(git("log", "--oneline", "upstream/master", cwd=proj).split("\n")), 5)   # upstream history kept, apart
-        self.assertEqual(git("config", "core.hooksPath", cwd=proj).strip(), ".soredia/githooks")
+        self.assertEqual(git("config", "core.hooksPath", cwd=proj).strip(), ".hemvist/githooks")
 
-        # the template moves on upstream: a .soredia/ change, a root change and a tag
+        # the template moves on upstream: a .hemvist/ change, a root change and a tag
         up = self.clone("up")
-        target = up / ".soredia" / "commands" / "consistency.md"
+        target = up / ".hemvist" / "commands" / "consistency.md"
         target.write_text(target.read_text() + "upstream line\n")
         git("commit", "-q", "-am", "upstream edit", cwd=up)
         (up / "README.md").write_text("tweak\n"); git("commit", "-q", "-am", "root tweak", cwd=up)
         git("tag", "v9", cwd=up); git("push", "-q", "origin", "master", "v9", cwd=up)
 
         # a local edit in the project (committed through the real pre-commit hook), then update: both survive
-        agents = proj / ".soredia" / "AGENTS.md"
+        agents = proj / ".hemvist" / "AGENTS.md"
         agents.write_text(agents.read_text() + "my local rule\n")
         git("add", "-A", cwd=proj); git("commit", "-q", "-m", "AGENTS: local rule", cwd=proj)
-        r = run("uv", "run", ".soredia/update.py", cwd=proj)
+        r = run("uv", "run", ".hemvist/update.py", cwd=proj)
         self.assertIn("Updated", r.stdout)
-        self.assertIn("upstream line", (proj / ".soredia" / "commands" / "consistency.md").read_text())
+        self.assertIn("upstream line", (proj / ".hemvist" / "commands" / "consistency.md").read_text())
         self.assertIn("my local rule", agents.read_text())
         self.assertEqual(git("tag", cwd=proj).strip(), "")                      # upstream tags never land in refs/tags
         self.assertIn("refs/upstream-tags/v9", git("for-each-ref", "refs/upstream-tags", cwd=proj))
-        self.assertIn("Already at", run("uv", "run", ".soredia/update.py", "v9", cwd=proj).stdout)
+        self.assertIn("Already at", run("uv", "run", ".hemvist/update.py", "v9", cwd=proj).stdout)
 
-        # contribute: only the .soredia/ commit goes up, with its message, as a branch
-        r = run("uv", "run", ".soredia/contribute.py", cwd=proj)
+        # contribute: only the .hemvist/ commit goes up, with its message, as a branch
+        r = run("uv", "run", ".hemvist/contribute.py", cwd=proj)
         self.assertIn("Pushed 1 commit", r.stdout)
         branch = git("branch", "--list", "contrib/*", cwd=self.hub).strip()
         self.assertTrue(branch)
         self.assertIn("AGENTS: local rule", git("log", "--format=%s", f"master..{branch}", cwd=self.hub))
-        self.assertIn("No new commits", run("uv", "run", ".soredia/contribute.py", cwd=proj).stdout)
+        self.assertIn("No new commits", run("uv", "run", ".hemvist/contribute.py", cwd=proj).stdout)
 
-        # the guard: a commit touching both .soredia/ and project files is refused, and contribute refuses one that slipped through
+        # the guard: a commit touching both .hemvist/ and project files is refused, and contribute refuses one that slipped through
         agents.write_text(agents.read_text() + "another\n"); (proj / "notes.md").write_text("n\n")
         git("add", "-A", cwd=proj)
         refused = run("git", "commit", "-q", "-m", "mixed", cwd=proj, check=False)
         self.assertNotEqual(refused.returncode, 0)
-        self.assertIn("both .soredia/ and project files", refused.stdout + refused.stderr)
+        self.assertIn("both .hemvist/ and project files", refused.stdout + refused.stderr)
         run("git", "commit", "-q", "--no-verify", "-m", "sneaky mixed", cwd=proj)
-        self.assertIn("Split it", run("uv", "run", ".soredia/contribute.py", cwd=proj, check=False).stderr)
+        self.assertIn("Split it", run("uv", "run", ".hemvist/contribute.py", cwd=proj, check=False).stderr)
 
         # a teammate's clone of the project has no upstream remote until its first update
         git("reset", "-q", "--hard", "HEAD~1", cwd=proj)
@@ -113,7 +113,7 @@ class TestTemplateFlow(unittest.TestCase):
         self.assertNotIn("upstream", git("remote", cwd=mate))
         target.write_text(target.read_text() + "second upstream\n")
         git("commit", "-q", "-am", "second upstream edit", cwd=up); git("push", "-q", "origin", "master", cwd=up)
-        self.assertIn("Updated", run("uv", "run", ".soredia/update.py", cwd=mate).stdout)
+        self.assertIn("Updated", run("uv", "run", ".hemvist/update.py", cwd=mate).stdout)
         self.assertIn("upstream", git("remote", cwd=mate))
 
 

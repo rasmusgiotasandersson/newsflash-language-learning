@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Take a newer version of the kit from the upstream into this project. Run from the project:
-    uv run .soredia/update.py            (the upstream's latest master)
-    uv run .soredia/update.py v1.2       (a specific tag, branch or commit of the upstream)
+    uv run .hemvist/update.py            (the upstream's latest master)
+    uv run .hemvist/update.py v1.2       (a specific tag, branch or commit of the upstream)
 
-The changes between your version and the new one are applied to .soredia/ as a three-way patch, so edits
+The changes between your version and the new one are applied to .hemvist/ as a three-way patch, so edits
 you made there are kept. Conflicts are left for you to resolve.
 """
 import os
@@ -16,7 +16,7 @@ from lib import KIT, SOURCE_FILE, die, ensure_remote, git, kit_diff, require_pro
 def main():
     root = require_project()
     if git("status", "--porcelain", "--", KIT, cwd=root).strip():
-        die("Commit your changes to .soredia/ first.")
+        die("Commit your changes to .hemvist/ first.")
     if git("diff", "--cached", "--name-only", cwd=root).strip():
         die("Commit or unstage what is staged first.")
     ensure_remote(root)
@@ -39,10 +39,10 @@ def main():
     if r.stdout.strip():
         a = subprocess.run(["git", "apply", "--3way", "--index"], cwd=root, input=r.stdout)
         if a.returncode:
-            die("\nSome changes conflict with your edits to .soredia/. Fix the files listed above, git add them,\n"
+            die("\nSome changes conflict with your edits to .hemvist/. Fix the files listed above, git add them,\n"
                 "then commit. To give up instead: git reset --hard HEAD")
     git("commit", "-q", "--no-verify", "-m", f"Update {KIT} to {short(new)} (from {short(old)})", cwd=root)
-    print(f"Updated .soredia/ to {short(new)}.")
+    print(f"Updated .hemvist/ to {short(new)}.")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run with: uv run .soredia/scripts/test_links.py"""
+"""Run with: uv run .hemvist/scripts/test_links.py"""
 import sys
 import tempfile
 import unittest
@@ -72,7 +72,7 @@ class TestRename(unittest.TestCase):
 
     def test_roles_name_what_the_system_uses_a_file_for(self):
         self.assertTrue(roles("CLAUDE.md"))
-        self.assertTrue(roles(".soredia/scripts/eval_tables.py"))
+        self.assertTrue(roles(".hemvist/scripts/eval_tables.py"))
         self.assertTrue(roles(".claude/commands/consistency.md"))
         self.assertEqual(roles("notes/idea.md"), [])
 
@@ -85,7 +85,7 @@ class TestRename(unittest.TestCase):
         self.assertEqual(mentions(self.root, "notes/plan.md"), ["AGENTS.md"])
         self.assertEqual(mentions(self.root, "AGENTS.md"), [".github/copilot-instructions.md"])
         self.assertEqual(mentions(self.root, "PROJECT.md"), ["AGENTS.md"])
-        self.assertEqual(mentions(self.root, ".soredia/x.py"), [])
+        self.assertEqual(mentions(self.root, ".hemvist/x.py"), [])
 
     def test_refuses_to_overwrite_or_escape(self):
         self.write("a.md", "")
