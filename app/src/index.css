@@ -265,6 +265,7 @@ button.link {
 /* Pronunciation and reading aloud */
 
 .ipa {
+  white-space: nowrap;
   font-family: var(--sans);
   font-size: 0.9em;
   color: var(--muted);
@@ -277,6 +278,27 @@ button.speak {
   color: var(--accent);
   vertical-align: -0.1em;
   line-height: 1;
+}
+
+.infobar .base {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--line);
+}
+
+.forms {
+  font-size: 0.9rem;
+}
+
+.entries .forms {
+  grid-column: 1 / -1;
+  order: 1;
+}
+
+.forms .form + .form::before {
+  content: '· ';
+  color: var(--muted);
 }
 
 .pronunciation {

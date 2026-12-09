@@ -6,12 +6,13 @@
  *   @P3
  *   T: [The|1] [CDU|2] [has decided|3,4,6] ...
  *   G:
- *   hat{3} sich{4} entschlossen{6}|sich entschließen|verb|to decide|4.3|/zɪç ɛntˈʃliːsn̩/
+ *   hat{3} sich{4} entschlossen{6}|sich entschließen|verb|to decide|4.3|/zɪç ɛntˈʃliːsn̩/|/hat zɪç ɛntˈʃlɔsn̩/
  *
  * T is the translation, each unit listing the source word numbers it renders. Each G line groups source
  * words into one unit (a word, or an expression, possibly split across the sentence) and gives its lemma,
- * part of speech, meaning in context, estimated Zipf frequency and the lemma's pronunciation in IPA
- * (the International Phonetic Alphabet). Lines from before the pronunciation was added end at the frequency. A unit is known by its first word number.
+ * part of speech, meaning in context, estimated Zipf frequency, and pronunciation in IPA (the International
+ * Phonetic Alphabet): the lemma's, then the words' as they stand in the text. Older lines end at the
+ * frequency, or after the lemma's pronunciation. A unit is known by its first word number.
  *
  * Models lose count in long paragraphs, so each G line copies its words along with their numbers, and the
  * app checks every number against the word it should point at (see resolveWords).
@@ -40,6 +41,8 @@ export interface GlossLine {
   zipf: number;
   /** The lemma's pronunciation in IPA, between slashes. */
   ipa?: string;
+  /** The pronunciation of the unit's words as they stand in the text. */
+  formIpa?: string;
 }
 
 export interface ParaAnalysis {
@@ -127,7 +130,10 @@ export function parseTarget(
 
 export function parseGlossLine(line: string): { refs: WordRef[]; gloss: GlossLine } | null {
   const parts = line.split('|').map((s) => s.trim());
-  const ipa = parts.length >= 6 && /^[/[]/.test(parts.at(-1)!) ? parts.pop() : undefined;
+  const isIpa = (s: string) => /^[/[].+[/\]]$/.test(s);
+  const trailing: string[] = [];
+  while (trailing.length < 2 && parts.length >= 6 && isIpa(parts.at(-1)!)) trailing.unshift(parts.pop()!);
+  const [ipa, formIpa] = trailing;
   if (parts.length < 5) return null;
   const refs = parseRefs(parts[0]);
   if (!refs.length) return null;
@@ -139,7 +145,8 @@ export function parseGlossLine(line: string): { refs: WordRef[]; gloss: GlossLin
       pos: parts[2].toLowerCase(),
       meaning: parts.slice(3, -1).join(' | '),
       zipf: Number.isFinite(zipf) ? zipf : 3,
-      ...(ipa && ipa.length > 2 ? { ipa } : {}),
+      ...(ipa ? { ipa } : {}),
+      ...(formIpa ? { formIpa } : {}),
     },
   };
 }
@@ -255,6 +262,30 @@ export function contextOf(src: SrcSeg[], u: number): { sentence: string; start: 
     }
   }
   return { sentence: text, start, end };
+}
+
+/**
+ * Unit `u` as it stands in the text, such as "entschlossen", or "hat sich … entschlossen" when other words
+ * come between its parts.
+ */
+export function formOf(src: SrcSeg[], u: number): string {
+  let out = '';
+  let gap = '';
+  let started = false;
+  let apart = false;
+  for (const s of src) {
+    if (s.u === u) {
+      if (started) out += apart ? ' … ' : gap;
+      out += s.t;
+      started = true;
+      gap = '';
+      apart = false;
+    } else if (started) {
+      if (s.u !== undefined) apart = true;
+      else gap += s.t;
+    }
+  }
+  return out.trim();
 }
 
 /** How unit `u` was rendered in the translation, e.g. "has decided". */

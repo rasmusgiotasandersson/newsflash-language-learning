@@ -51,14 +51,23 @@ export interface Context {
   at: number;
 }
 
+export interface Form {
+  text: string;
+  ipa?: string;
+}
+
+export const MAX_FORMS = 20;
+
 export interface Item {
   key: string; // `${lang}|${lemma lowercased}`
   lang: string;
   lemma: string;
   pos: string;
   zipf: number;
-  /** Pronunciation in IPA, from items met since it was added. */
+  /** Pronunciation in IPA. */
   ipa?: string;
+  /** The forms it has been met in, as they stood in the text, with their pronunciation once known. */
+  forms?: Form[];
   /** Meaning in context, by known-language code. */
   meanings: Record<string, string>;
   contexts: Context[]; // newest first, at most MAX_CONTEXTS

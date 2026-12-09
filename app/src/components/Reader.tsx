@@ -1,10 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db, needsTranslation, updateSettings, type Article, type Settings } from '../lib/db';
-import { itemKey, recordLookup, setStatus } from '../lib/glossary';
+import { findForm, itemKey, recordLookup, setStatus } from '../lib/glossary';
 import { statusLabel } from '../lib/labels';
 import { languageName } from '../lib/languages';
-import type { ParaAnalysis } from '../lib/markup';
+import { formOf, type ParaAnalysis } from '../lib/markup';
 import { fillPronunciations } from '../lib/pronunciation';
 import { fetchTopStory } from '../lib/sources';
 import { sentences, speak, stop, useVoice } from '../lib/speech';
@@ -374,19 +374,38 @@ function InfoBar({
   rate: number;
   onClose: () => void;
 }) {
-  const lines = ids.map((id) => para.gloss[id]).filter((g, i, all) => g && all.findIndex((x) => x?.lemma === g.lemma) === i);
-  const keys = lines.map((g) => itemKey(lang, g!.lemma));
+  const lines = ids
+    .map((id) => ({ id, g: para.gloss[id] }))
+    .filter(({ g }, i, all) => g && all.findIndex((x) => x.g?.lemma === g.lemma) === i)
+    .map(({ id, g }) => ({ g: g!, form: formOf(para.src, id) }));
+  const keys = lines.map(({ g }) => itemKey(lang, g.lemma));
   const items = useLiveQuery(() => db.items.bulkGet(keys), [keys.join()]);
   if (!lines.length) return null;
   return (
     <div className={`infobar ${pinned ? 'pinned' : ''}`}>
-      {lines.map((g, i) => {
+      {lines.map(({ g, form }, i) => {
         const item = items?.[i];
+        const lemma = <Pronunciation text={g.lemma} ipa={g.ipa ?? item?.ipa} lang={lang} rate={rate} />;
+        const isLemma = !form || form.toLocaleLowerCase() === g.lemma.toLocaleLowerCase();
         return (
-          <div key={g!.lemma} className="gloss">
+          <div key={g.lemma} className="gloss">
             <div>
-              <strong lang={lang}>{g!.lemma}</strong> <Pronunciation text={g!.lemma} ipa={g!.ipa ?? item?.ipa} lang={lang} rate={rate} />{' '}
-              <span className="muted">{g!.pos}</span> — {g!.meaning}
+              {isLemma ? (
+                <>
+                  <strong lang={lang}>{g.lemma}</strong> {lemma}
+                </>
+              ) : (
+                <>
+                  <strong lang={lang}>{form}</strong>{' '}
+                  <Pronunciation text={form} ipa={g.formIpa ?? findForm(item, form)?.ipa} lang={lang} rate={rate} />
+                  <span className="base">
+                    <span className="muted">base form</span> <span lang={lang}>{g.lemma}</span> {lemma}
+                  </span>
+                </>
+              )}
+            </div>
+            <div>
+              <span className="muted">{g.pos}</span> — {g.meaning}
             </div>
             {item && item.status !== 'ignored' && (
               <div className="actions">

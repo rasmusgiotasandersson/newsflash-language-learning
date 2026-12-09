@@ -59,6 +59,16 @@ export function Glossary({ settings }: { settings: Settings }) {
               <span className="muted">{i.pos}</span>
             </div>
             <div className="meaning">{i.meanings[known] ?? Object.values(i.meanings)[0]}</div>
+            {!!i.forms?.length && (
+              <div className="forms">
+                <span className="muted">Forms met:</span>{' '}
+                {i.forms.map((f) => (
+                  <span key={f.text} className="form" lang={lang}>
+                    {f.text} <Pronunciation text={f.text} ipa={f.ipa} lang={lang} rate={settings.speechRate} />
+                  </span>
+                ))}
+              </div>
+            )}
             <div className="side">
               <select aria-label={`Status of ${i.lemma}`} value={i.status} onChange={(e) => setStatus(i.key, e.target.value as ItemStatus)}>
                 {(['new', 'learning', 'known', 'ignored'] as ItemStatus[])

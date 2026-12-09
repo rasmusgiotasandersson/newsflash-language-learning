@@ -2,12 +2,32 @@
  * The glossary: every word and expression of every article read becomes an item, one glossary per
  * language being learned. Names and numbers are kept but left out of practice.
  */
-import { db, getSettings, MAX_CONTEXTS, type Article, type Item, type ItemStatus } from './db';
-import { contextOf, renderingOf, type ParaAnalysis } from './markup';
+import { db, getSettings, MAX_CONTEXTS, MAX_FORMS, type Article, type Form, type Item, type ItemStatus } from './db';
+import { contextOf, formOf, renderingOf, type ParaAnalysis } from './markup';
 
 export const itemKey = (lang: string, lemma: string) => `${lang}|${lemma.trim().toLowerCase()}`;
 
 const IGNORED_POS = new Set(['name', 'num']);
+
+const same = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
+
+/** The form `text` of an item, if it has been met in it. */
+export const findForm = (item: Item | undefined, text: string): Form | undefined => item?.forms?.find((f) => same(f.text, text));
+
+/**
+ * Records that an item was met in form `text`, with its pronunciation if known. The lemma itself is not a
+ * form. Returns whether anything changed.
+ */
+export function addForm(item: Item, text: string, ipa?: string): boolean {
+  if (!text || same(text, item.lemma)) return false;
+  const known = findForm(item, text);
+  if (known) {
+    if (ipa && !known.ipa) return !!(known.ipa = ipa);
+    return false;
+  }
+  item.forms = [...(item.forms ?? []), { text, ...(ipa ? { ipa } : {}) }].slice(-MAX_FORMS);
+  return true;
+}
 
 /** The status a newly met item starts with, given the reader's placement threshold. */
 export function initialStatus(pos: string, zipf: number, threshold: number | undefined): ItemStatus {
@@ -47,6 +67,7 @@ export async function ingestParagraph(article: Article, para: ParaAnalysis, know
       };
       if (!item.meanings[known] || redo) item.meanings[known] = g.meaning;
       if (g.ipa && (!item.ipa || redo)) item.ipa = g.ipa;
+      addForm(item, formOf(para.src, id), g.formIpa);
       const sameArticle = item.contexts.find((c) => c.articleId === article.id);
       if (sameArticle) {
         if ((!sameArticle.rendering[known] || redo) && rendering) sameArticle.rendering[known] = rendering;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { initialStatus } from './glossary';
-import { contextOf, numbered, parseResponse, renderingOf, srcText, tokenize } from './markup';
+import { addForm, initialStatus } from './glossary';
+import type { Item } from './db';
+import { contextOf, formOf, numbered, parseResponse, renderingOf, srcText, tokenize } from './markup';
 import { parseWords, Staircase, TRIALS } from './placement';
 import { sentences } from './speech';
 import { parsePronunciations } from './pronunciation';
@@ -42,6 +43,27 @@ describe('pronunciation', () => {
     expect(para.gloss[14]).toMatchObject({ lemma: 'kurzfristig', meaning: 'at short notice', zipf: 3.5, ipa: '/ˈkʊʁt͡sˌfʁɪstɪç/' });
     expect(para.gloss[1].ipa).toBeUndefined();
     expect(para.gloss[1].zipf).toBe(6.4);
+  });
+  it('reads the pronunciation of the words as they stand after the lemma\'s', () => {
+    const tokens = new Map([[3, tokenize(TEXT, 'de')]]);
+    const line = 'hat{12} sich{13} entschlossen{15}|sich entschließen|verb|to decide, to resolve (reflexive)|4.3';
+    const para = parseResponse(RESPONSE.replace(line, line + '|/zɪç ɛntˈʃliːsn̩/|/hat zɪç ɛntˈʃlɔsn̩/'), tokens).get(3)!;
+    expect(para.gloss[12]).toMatchObject({ zipf: 4.3, ipa: '/zɪç ɛntˈʃliːsn̩/', formIpa: '/hat zɪç ɛntˈʃlɔsn̩/' });
+  });
+
+  it('gives each unit as it stands in the text', () => {
+    const para = parseResponse(RESPONSE, new Map([[3, tokenize(TEXT, 'de')]])).get(3)!;
+    expect(formOf(para.src, 12)).toBe('hat sich … entschlossen');
+    expect(formOf(para.src, 4)).toBe('tritt … an');
+    expect(formOf(para.src, 7)).toBe('Ulrich Siegmund');
+  });
+
+  it('records forms met under the lemma, not the lemma itself', () => {
+    const item = { lemma: 'sich entschließen' } as Item;
+    expect(addForm(item, 'hat sich … entschlossen')).toBe(true);
+    expect(addForm(item, 'Hat sich … entschlossen', '/hat zɪç ɛntˈʃlɔsn̩/')).toBe(true);
+    expect(addForm(item, 'sich entschließen')).toBe(false);
+    expect(item.forms).toEqual([{ text: 'hat sich … entschlossen', ipa: '/hat zɪç ɛntˈʃlɔsn̩/' }]);
   });
 });
 
