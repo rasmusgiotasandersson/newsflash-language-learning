@@ -1,12 +1,13 @@
 /**
- * Fills in missing IPA spellings in the glossary: of lemmas, and of the forms they were met in. Words met
+ * Fills in what older glossary entries lack: which form of its word each form is (its grammar), and IPA
+ * spellings of lemmas and of the forms they were met in. Words met
  * before translations carried them, or lines where the model left them out, have none. Forms from articles
  * read before forms were recorded are first collected from the stored translations. One short call covers
  * up to BATCH spellings, and each is asked for at most once a session, so one the model can't give isn't
  * asked for again and again.
  */
 import { db, type Item } from './db';
-import { addForm, itemKey } from './glossary';
+import { addForm, ensureFormCards, formKey, itemKey } from './glossary';
 import { languageName } from './languages';
 import { formOf } from './markup';
 import { complete } from './model';
@@ -91,14 +92,66 @@ Write nothing else.`,
   }
 }
 
-export async function fillPronunciations(lang: string): Promise<void> {
+/** Reads "hat … entschlossen|perfect, 3rd person singular" lines. */
+export function parseGrammar(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const line of text.split('\n')) {
+    const at = line.lastIndexOf('|');
+    if (at > 0 && line.slice(at + 1).trim()) out.set(line.slice(0, at).trim().toLocaleLowerCase(), line.slice(at + 1).trim());
+  }
+  return out;
+}
+
+/** Forms recorded before translations named their grammar get it, from the sentence they were met in. */
+async function fillGrammar(lang: string, known: string) {
+  for (;;) {
+    const batch: { base: Item; text: string; sentence: string }[] = [];
+    const items = await db.items.where('lang').equals(lang).toArray();
+    const cards = new Map(items.filter((i) => i.of).map((i) => [i.key, i]));
+    for (const base of items) {
+      if (base.of || base.status === 'ignored') continue;
+      for (const f of base.forms ?? []) {
+        const id = `grammar|${known}|${base.key}|${f.text.toLocaleLowerCase()}`;
+        if (f.grammar?.[known] || asked.has(id) || batch.length >= BATCH) continue;
+        asked.add(id);
+        const card = cards.get(formKey(base.key, f.text));
+        batch.push({ base, text: f.text, sentence: card?.contexts[0]?.sentence ?? '' });
+      }
+    }
+    if (!batch.length) return;
+    const text = await complete({
+      system: `Each line of input is a word or expression as it stood in a ${languageName(lang)} text, its dictionary form, and the sentence it stood in, separated by vertical bars. For each, write one line: the words exactly as given, a vertical bar, and which form of the dictionary form they are, named in ${languageName(known)} as a grammar book does: tense and person for a verb, case and number for a noun or article, degree for an adjective. Where the input has "…", other words stood between its parts.
+<words>|<form>
+Write nothing else.`,
+      user: batch.map((b) => `${b.text}|${b.base.lemma}|${b.sentence}`).join('\n'),
+      maxTokens: 8000,
+    });
+    const found = parseGrammar(text);
+    await db.transaction('rw', db.items, async () => {
+      for (const key of new Set(batch.map((b) => b.base.key))) {
+        const item = await db.items.get(key);
+        if (!item) continue;
+        let changed = false;
+        for (const b of batch.filter((x) => x.base.key === key)) {
+          const g = found.get(b.text.toLocaleLowerCase());
+          if (g) changed = addForm(item, b.text, undefined, { known, text: g }) || changed;
+        }
+        if (changed) await db.items.put(item);
+      }
+    });
+  }
+}
+
+export async function fillPronunciations(lang: string, known: string): Promise<void> {
   if (running.has(lang)) return;
   running.add(lang);
   try {
     if (!collected.has(lang)) {
       collected.add(lang);
       await collectForms(lang);
+      await ensureFormCards(lang, true);
     }
+    await fillGrammar(lang, known);
     await fillNumbers(lang);
     for (;;) {
       const batch: { key: string; text: string }[] = [];
@@ -107,7 +160,8 @@ export async function fillPronunciations(lang: string): Promise<void> {
         .equals(lang)
         .until(() => batch.length >= BATCH)
         .each((i) => {
-          if (i.pos === 'num' && /\d/.test(i.lemma)) return;
+          // A form's card keeps its pronunciation on its word's item.
+          if (i.of || (i.pos === 'num' && /\d/.test(i.lemma))) return;
           for (const text of missingOf(i)) {
             const id = `${i.key}|${text.toLocaleLowerCase()}`;
             if (!asked.has(id) && batch.length < BATCH) {

@@ -43,6 +43,8 @@ export interface GlossLine {
   ipa?: string;
   /** The pronunciation of the unit's words as they stand in the text. */
   formIpa?: string;
+  /** When the words in the text are not the lemma itself, which form they are: tense, person, case and so on. */
+  grammar?: string;
 }
 
 export interface ParaAnalysis {
@@ -131,6 +133,8 @@ export function parseTarget(
 export function parseGlossLine(line: string): { refs: WordRef[]; gloss: GlossLine } | null {
   const parts = line.split('|').map((s) => s.trim());
   const isIpa = (s: string) => /^[/[].+[/\]]$/.test(s);
+  // Newest field last: the grammar of the form, after the two pronunciations (empty when the words are the lemma).
+  const grammar = parts.length >= 8 && isIpa(parts.at(-2)!) && !isIpa(parts.at(-1)!) ? parts.pop() : undefined;
   const trailing: string[] = [];
   while (trailing.length < 2 && parts.length >= 6 && isIpa(parts.at(-1)!)) trailing.unshift(parts.pop()!);
   const [ipa, formIpa] = trailing;
@@ -147,6 +151,7 @@ export function parseGlossLine(line: string): { refs: WordRef[]; gloss: GlossLin
       zipf: Number.isFinite(zipf) ? zipf : 3,
       ...(ipa ? { ipa } : {}),
       ...(formIpa ? { formIpa } : {}),
+      ...(grammar ? { grammar } : {}),
     },
   };
 }

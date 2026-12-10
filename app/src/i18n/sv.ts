@@ -62,6 +62,7 @@ export const sv: Dictionary = {
   'practice.waiting_other': '{n} ord väntar på att introduceras; upp till {perDay} om dagen.',
   'practice.readToFill': 'Läs en artikel för att fylla ordlistan.',
   'practice.here': 'här:',
+  'practice.formCard': 'böjningsform · {pos}',
   show: 'Visa',
   'answer.again': 'Kunde inte',
   'answer.hard': 'Kunde knappt',

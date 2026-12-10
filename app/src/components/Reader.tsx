@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db, needsTranslation, updateSettings, type Article, type Settings } from '../lib/db';
-import { findForm, itemKey, recordLookup, setStatus } from '../lib/glossary';
+import { findForm, isLemma, itemKey, recordLookup, setStatus } from '../lib/glossary';
 import { statusLabel } from '../lib/labels';
 import { formatDate, languageLabel, posLabel, t } from '../i18n';
 import { formOf, type ParaAnalysis } from '../lib/markup';
@@ -67,7 +67,7 @@ export function Reader({ settings }: { settings: Settings }) {
 
   // Words met before translations carried their pronunciation, or whose line left it out, get it now.
   useEffect(() => {
-    if (analysis?.status === 'done') void fillPronunciations(lang);
+    if (analysis?.status === 'done') void fillPronunciations(lang, known);
   }, [lang, analysis?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Translate whatever is missing into the current known language. After a failure, try again once when the
@@ -189,7 +189,7 @@ function ArticleView({ article, known, rate }: { article: Article; known: string
         );
       })}
       {hl && analysis?.paras[hl.para] && (
-        <InfoBar lang={article.lang} para={analysis.paras[hl.para]!} ids={hl.ids} pinned={hl.pinned} rate={rate} onClose={() => setHl(null)} />
+        <InfoBar lang={article.lang} known={known} para={analysis.paras[hl.para]!} ids={hl.ids} pinned={hl.pinned} rate={rate} onClose={() => setHl(null)} />
       )}
     </article>
   );
@@ -361,6 +361,7 @@ function TargetText({ para, lit, onHover, onLeave, onPin }: TextProps) {
 
 function InfoBar({
   lang,
+  known,
   para,
   ids,
   pinned,
@@ -368,6 +369,7 @@ function InfoBar({
   onClose,
 }: {
   lang: string;
+  known: string;
   para: ParaAnalysis;
   ids: number[];
   pinned: boolean;
@@ -386,7 +388,7 @@ function InfoBar({
       {lines.map(({ g, form }, i) => {
         const item = items?.[i];
         const lemma = <Pronunciation text={g.lemma} ipa={g.ipa ?? item?.ipa} lang={lang} rate={rate} />;
-        const isLemma = !form || form.toLocaleLowerCase() === g.lemma.toLocaleLowerCase();
+        const asLemma = !form || isLemma(form, g.lemma);
         // A number is shown as written, with how it is read here: the lemma, or for an older translation,
         // the reading filled in on the glossary item.
         const inDigits = /\d/.test(g.lemma);
@@ -409,7 +411,7 @@ function InfoBar({
                     </span>
                   )}
                 </>
-              ) : isLemma ? (
+              ) : asLemma ? (
                 <>
                   <strong lang={lang}>{g.lemma}</strong> {lemma}
                 </>
@@ -417,6 +419,9 @@ function InfoBar({
                 <>
                   <strong lang={lang}>{form}</strong>{' '}
                   <Pronunciation text={form} ipa={g.formIpa ?? findForm(item, form)?.ipa} lang={lang} rate={rate} />
+                  {(g.grammar ?? findForm(item, form)?.grammar?.[known]) && (
+                    <span className="muted grammar"> {g.grammar ?? findForm(item, form)?.grammar?.[known]}</span>
+                  )}
                   <span className="base">
                     <span className="muted">{t('reader.baseForm')}</span> <span lang={lang}>{g.lemma}</span> {lemma}
                   </span>

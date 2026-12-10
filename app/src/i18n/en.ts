@@ -65,6 +65,7 @@ export const en = {
   'practice.waiting_other': '{n} words wait to be introduced; up to {perDay} a day.',
   'practice.readToFill': 'Read an article to fill the glossary.',
   'practice.here': 'here:',
+  'practice.formCard': 'form of a word · {pos}',
   show: 'Show',
   'answer.again': "Didn't get it",
   'answer.hard': 'Barely got it',

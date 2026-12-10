@@ -14,9 +14,9 @@ import { complete } from './model';
  * The prompt's worked example, translated into each language the reader can know (KNOWN in languages.ts). With an English example
  * only, Haiku often translated into English whatever language was asked for.
  */
-const EXAMPLES: Record<string, { t: string; the: string; cdu: string; decide: string; short: string }> = {
-  en: { t: '[The|Die{1}] [CDU|CDU{2}] [has decided|hat{3} sich{4} entschlossen{6}] [at short notice|kurzfristig{5}].', the: 'the', cdu: 'CDU (Christian Democratic Union, a German party)', decide: 'to decide', short: 'at short notice' },
-  sv: { t: '[CDU|Die{1} CDU{2}] [har bestämt sig|hat{3} sich{4} entschlossen{6}] [med kort varsel|kurzfristig{5}].', the: 'den, det (bestämd artikel)', cdu: 'CDU (Kristdemokratiska unionen, ett tyskt parti)', decide: 'bestämma sig', short: 'med kort varsel' },
+const EXAMPLES: Record<string, { t: string; the: string; cdu: string; decide: string; short: string; grammar: string }> = {
+  en: { t: '[The|Die{1}] [CDU|CDU{2}] [has decided|hat{3} sich{4} entschlossen{6}] [at short notice|kurzfristig{5}].', the: 'the', cdu: 'CDU (Christian Democratic Union, a German party)', decide: 'to decide', short: 'at short notice', grammar: 'perfect, 3rd person singular' },
+  sv: { t: '[CDU|Die{1} CDU{2}] [har bestämt sig|hat{3} sich{4} entschlossen{6}] [med kort varsel|kurzfristig{5}].', the: 'den, det (bestämd artikel)', cdu: 'CDU (Kristdemokratiska unionen, ett tyskt parti)', decide: 'bestämma sig', short: 'med kort varsel', grammar: 'perfekt, tredje person singular' },
 };
 
 export function systemPrompt(src: string, tgt: string): string {
@@ -37,7 +37,7 @@ Rules for T:
 - Words with no counterpart in the source may stand outside brackets.
 
 Rules for G: one line per unit of the source paragraph, and every source word in exactly one line.
-words|lemma|part of speech|meaning|frequency|lemma pronunciation|pronunciation in the text
+words|lemma|part of speech|meaning|frequency|lemma pronunciation|pronunciation in the text|form
 - words: the unit's words copied exactly as they appear in the input, each with its number, such as Landtag{2} or tritt{4} an{8}.
 - A unit is one word, or several words that together mean something their parts don't: an idiom, a fixed expression, a phrasal or reflexive verb, a separable verb, a compound tense, a name of several words. Its words may be apart in the sentence, as in tritt{4} ... an{8}.
 - lemma: the dictionary form in ${S}. Verbs in the infinitive (separable verbs joined), nouns in the singular with their definite article if ${S} has grammatical gender, expressions in their canonical form. For a number written in digits, the lemma is the number written out in ${S} words as it is read aloud here, in the form the sentence needs (an ordinal, a year, an inflected form).
@@ -46,6 +46,7 @@ words|lemma|part of speech|meaning|frequency|lemma pronunciation|pronunciation i
 - frequency: your estimate of how common the lemma is in general ${S}, on the Zipf scale from 1 (very rare) to 7 (the most common words), with one decimal.
 - lemma pronunciation: the lemma's standard pronunciation in IPA, between slashes, as a dictionary gives it.
 - pronunciation in the text: the unit's words as they stand in the text, in IPA between slashes, in the order they appear.
+- form: when the words in the text are not the lemma itself, which form of it they are, named in ${T} as a grammar book does: tense and person for a verb, case and number for a noun or article, degree for an adjective. Empty when the words are the lemma, but keep the bar before it.
 
 Write the translation and every meaning in ${T}.
 
@@ -57,10 +58,10 @@ Output:
 @P0
 T: ${e.t}
 G:
-Die{1}|die|det|${e.the}|6.9|/diː/|/diː/
-CDU{2}|CDU|name|${e.cdu}|3.8|/tseːdeːˈʔuː/|/tseːdeːˈʔuː/
-hat{3} sich{4} entschlossen{6}|sich entschließen|verb|${e.decide}|4.3|/zɪç ɛntˈʃliːsn̩/|/hat zɪç ɛntˈʃlɔsn̩/
-kurzfristig{5}|kurzfristig|adv|${e.short}|3.5|/ˈkʊʁt͡sˌfʁɪstɪç/|/ˈkʊʁt͡sˌfʁɪstɪç/
+Die{1}|die|det|${e.the}|6.9|/diː/|/diː/|
+CDU{2}|CDU|name|${e.cdu}|3.8|/tseːdeːˈʔuː/|/tseːdeːˈʔuː/|
+hat{3} sich{4} entschlossen{6}|sich entschließen|verb|${e.decide}|4.3|/zɪç ɛntˈʃliːsn̩/|/hat zɪç ɛntˈʃlɔsn̩/|${e.grammar}
+kurzfristig{5}|kurzfristig|adv|${e.short}|3.5|/ˈkʊʁt͡sˌfʁɪstɪç/|/ˈkʊʁt͡sˌfʁɪstɪç/|
 
 A contraction such as im{4} is one word with one number: never split it into its parts. Braces appear only inside the units, never in the translated text. Write nothing else.`;
 }

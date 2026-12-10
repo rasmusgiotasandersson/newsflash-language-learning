@@ -296,8 +296,13 @@ button.speak {
   order: 1;
 }
 
+.forms .form {
+  display: inline-block;
+}
+
 .forms .form + .form::before {
-  content: '· ';
+  content: '·';
+  margin: 0 0.45em;
   color: var(--muted);
 }
 

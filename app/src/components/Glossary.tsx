@@ -23,6 +23,7 @@ export function Glossary({ settings }: { settings: Settings }) {
     const q = query.trim().toLowerCase();
     const list = (items ?? []).filter(
       (i) =>
+        !i.of &&
         (filter === 'all' || i.status === filter) &&
         (!q || i.lemma.toLowerCase().includes(q) || Object.values(i.meanings).some((m) => m.toLowerCase().includes(q))),
     );
@@ -74,6 +75,7 @@ export function Glossary({ settings }: { settings: Settings }) {
                 {i.forms.map((f) => (
                   <span key={f.text} className="form" lang={lang}>
                     {f.text} <Pronunciation text={f.text} ipa={f.ipa} lang={lang} rate={settings.speechRate} />
+                    {f.grammar?.[known] && <span className="muted grammar"> {f.grammar[known]}</span>}
                   </span>
                 ))}
               </div>

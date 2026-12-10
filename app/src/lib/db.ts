@@ -56,9 +56,10 @@ export interface Context {
 export interface Form {
   text: string;
   ipa?: string;
+  /** Which form of the lemma it is (tense, person, case and so on), by known-language code. */
+  grammar?: Record<string, string>;
 }
 
-export const MAX_FORMS = 20;
 
 export interface Item {
   key: string; // `${lang}|${lemma lowercased}`
@@ -70,8 +71,13 @@ export interface Item {
   ipa?: string;
   /** For a number in digits met before numbers were written out: how it is read, in words. */
   spoken?: string;
-  /** The forms it has been met in, as they stood in the text, with their pronunciation once known. */
+  /** Every form it has been met in, as it stood in the text, with its pronunciation and grammar once known. */
   forms?: Form[];
+  /**
+   * Set on a form's own practice card: the key of its base form's item. Such an item's lemma is the form as
+   * it stood in the text; its pronunciation and grammar stay on the base item's forms.
+   */
+  of?: string;
   /** Meaning in context, by known-language code. */
   meanings: Record<string, string>;
   contexts: Context[]; // newest first, at most MAX_CONTEXTS

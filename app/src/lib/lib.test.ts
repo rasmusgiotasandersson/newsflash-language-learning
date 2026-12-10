@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { addForm, initialStatus } from './glossary';
 import type { Item } from './db';
-import { contextOf, formOf, numbered, parseResponse, renderingOf, srcText, tokenize } from './markup';
+import { contextOf, formOf, numbered, parseGlossLine, parseResponse, renderingOf, srcText, tokenize } from './markup';
 import { parseWords, Staircase, TRIALS } from './placement';
 import { sentences } from './speech';
-import { parseNumbers, parsePronunciations } from './pronunciation';
+import { parseGrammar, parseNumbers, parsePronunciations } from './pronunciation';
 import { newScore } from './scheduler';
 import { chunk } from './translate';
 
@@ -63,7 +63,30 @@ describe('pronunciation', () => {
     expect(addForm(item, 'hat sich … entschlossen')).toBe(true);
     expect(addForm(item, 'Hat sich … entschlossen', '/hat zɪç ɛntˈʃlɔsn̩/')).toBe(true);
     expect(addForm(item, 'sich entschließen')).toBe(false);
+    expect(addForm({ lemma: 'der Bundestag' } as Item, 'Bundestag')).toBe(false);
+    expect(addForm({ lemma: 'der Arzt' } as Item, 'Ärzte')).toBe(true);
     expect(item.forms).toEqual([{ text: 'hat sich … entschlossen', ipa: '/hat zɪç ɛntˈʃlɔsn̩/' }]);
+  });
+
+  it('keeps every form, with its grammar per known language', () => {
+    const item = { lemma: 'sein' } as Item;
+    for (let n = 0; n < 30; n++) addForm(item, `form${n}`);
+    expect(item.forms).toHaveLength(30);
+    expect(addForm(item, 'form3', undefined, { known: 'sv', text: 'preteritum' })).toBe(true);
+    expect(addForm(item, 'form3', undefined, { known: 'sv', text: 'annat' })).toBe(false);
+    expect(item.forms![3].grammar).toEqual({ sv: 'preteritum' });
+  });
+
+  it('reads the grammar of a form after its two pronunciations', () => {
+    const line = (tail: string) => parseGlossLine(`hat{3} sich{4} entschlossen{6}|sich entschließen|verb|to decide|4.3|/zɪç ɛntˈʃliːsn̩/|/hat zɪç ɛntˈʃlɔsn̩/${tail}`)!.gloss;
+    expect(line('|perfect, 3rd person singular')).toMatchObject({ formIpa: '/hat zɪç ɛntˈʃlɔsn̩/', grammar: 'perfect, 3rd person singular' });
+    expect(line('|')).toMatchObject({ formIpa: '/hat zɪç ɛntˈʃlɔsn̩/', meaning: 'to decide' });
+    expect(line('|').grammar).toBeUndefined();
+    expect(line('')).toMatchObject({ ipa: '/zɪç ɛntˈʃliːsn̩/', formIpa: '/hat zɪç ɛntˈʃlɔsn̩/' });
+  });
+
+  it('parses grammar lines', () => {
+    expect(parseGrammar('Hat … entschlossen|perfekt, tredje person singular\nnonsense').get('hat … entschlossen')).toBe('perfekt, tredje person singular');
   });
 });
 

@@ -2,10 +2,11 @@
  * Flashcard scheduling. Reviews follow FSRS (Free Spaced Repetition Scheduler), which models how fast each
  * item is forgotten and schedules the next review for when recall would drop to 90%. New items enter in
  * priority order: most common first, with a boost for items met in recent articles, met often, or tapped
- * while reading.
+ * while reading. A form's card (a tense, a case) is new only once its word has been practised or is known.
  */
 import { createEmptyCard, fsrs, generatorParameters, Rating, type Card, type Grade } from 'ts-fsrs';
 import { db, getSettings, updateSettings, type Item } from './db';
+import { ensureFormCards, opensForms } from './glossary';
 
 export type Answer = 'again' | 'hard' | 'good';
 
@@ -39,12 +40,18 @@ export interface QueueState {
   fresh: number;
 }
 
+/** The new items that may be introduced now: words, and forms whose word has been practised or is known. */
+function introducible(items: Item[]): Item[] {
+  const byKey = new Map(items.map((i) => [i.key, i]));
+  return items.filter((i) => i.status === 'new' && (!i.of || opensForms(byKey.get(i.of))));
+}
+
 export async function queueState(lang: string, now = Date.now()): Promise<QueueState> {
   const settings = await getSettings();
   const items = await db.items.where('lang').equals(lang).toArray();
   const today = startOfDay(now);
   const newToday = items.filter((i) => (i.introducedAt ?? 0) >= today).length;
-  const fresh = items.filter((i) => i.status === 'new').length;
+  const fresh = introducible(items).length;
   return {
     due: items.filter((i) => i.status === 'learning' && (i.due ?? 0) <= now).length,
     newToday,
@@ -58,14 +65,16 @@ export async function queueState(lang: string, now = Date.now()): Promise<QueueS
 /** The next card to show, or null when practice is done for now. */
 export async function nextCard(lang: string, skipKey?: string, now = Date.now()): Promise<Item | null> {
   const settings = await getSettings();
-  const items = (await db.items.where('lang').equals(lang).toArray()).filter((i) => i.key !== skipKey);
+  await ensureFormCards(lang);
+  const all = await db.items.where('lang').equals(lang).toArray();
+  const items = all.filter((i) => i.key !== skipKey);
   const learning = items.filter((i) => i.status === 'learning').sort((a, b) => (a.due ?? 0) - (b.due ?? 0));
   if (learning[0] && (learning[0].due ?? 0) <= now) return learning[0];
 
   const today = startOfDay(now);
   const newToday = items.filter((i) => (i.introducedAt ?? 0) >= today).length;
   if (newToday < settings.newPerDay) {
-    const fresh = items.filter((i) => i.status === 'new');
+    const fresh = introducible(all).filter((i) => i.key !== skipKey);
     if (fresh.length) return fresh.reduce((best, i) => (newScore(i, now) > newScore(best, now) ? i : best));
   }
   if (learning[0] && (learning[0].due ?? 0) <= now + LOOKAHEAD) return learning[0];
@@ -89,7 +98,8 @@ export async function answer(item: Item, ans: Answer, now = new Date()) {
     introducedAt: item.introducedAt ?? now.getTime(),
   });
   await db.reviews.add({ key: item.key, lang: item.lang, answer: ans, at: now.getTime() });
-  if (first) {
+  // A form's card shares its word's frequency, so it says nothing new about the reader's level.
+  if (first && !item.of) {
     await updateSettings((s) => {
       const p = s.placement[item.lang];
       if (!p) return {};

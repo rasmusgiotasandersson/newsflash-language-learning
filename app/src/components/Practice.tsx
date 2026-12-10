@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useState } from 'react';
-import type { Item, Settings } from '../lib/db';
+import { db, type Item, type Settings } from '../lib/db';
+import { findForm } from '../lib/glossary';
 import { languageLabel, posLabel, t, tn } from '../i18n';
 import { answer, nextCard, queueState, type Answer } from '../lib/scheduler';
 import { Pronunciation } from './Speak';
@@ -13,6 +14,10 @@ export function Practice({ settings, onPlacement }: { settings: Settings; onPlac
   const [card, setCard] = useState<Item | null | undefined>(undefined);
   const [flipped, setFlipped] = useState(false);
   const state = useLiveQuery(() => queueState(lang), [lang, card?.key]);
+  // A form's card shows its word: the base form, its meaning, and the form's pronunciation and grammar.
+  const base = useLiveQuery(async () => (card?.of ? ((await db.items.get(card.of)) ?? null) : null), [card?.of]);
+  const form = base && card ? findForm(base, card.lemma) : undefined;
+  const meaningOf = (i: Item) => i.meanings[known] ?? Object.values(i.meanings)[0];
 
   const load = useCallback(
     async (skip?: string) => {
@@ -80,15 +85,25 @@ export function Practice({ settings, onPlacement }: { settings: Settings; onPlac
             {card.lemma}
           </div>
           <div className="pronunciation">
-            <Pronunciation text={card.lemma} ipa={card.ipa} lang={lang} rate={settings.speechRate} />
+            <Pronunciation text={card.lemma} ipa={card.of ? form?.ipa : card.ipa} lang={lang} rate={settings.speechRate} />
           </div>
-          <div className="muted">{posLabel(card.pos)}</div>
+          <div className="muted">{card.of ? t('practice.formCard', { pos: posLabel(card.pos) }) : posLabel(card.pos)}</div>
           {card.contexts[0] && <ContextSentence item={card} lang={lang} />}
           {flipped ? (
             <div className="back">
-              <div className="meaning">{card.meanings[known] ?? Object.values(card.meanings)[0]}</div>
+              {base ? (
+                <>
+                  {form?.grammar?.[known] && <div className="meaning">{form.grammar[known]}</div>}
+                  <div>
+                    <span className="muted">{t('reader.baseForm')}</span> <strong lang={lang}>{base.lemma}</strong>{' '}
+                    <Pronunciation text={base.lemma} ipa={base.ipa} lang={lang} rate={settings.speechRate} /> — {meaningOf(base)}
+                  </div>
+                </>
+              ) : (
+                <div className="meaning">{meaningOf(card)}</div>
+              )}
               {card.contexts[0]?.rendering[known] &&
-                card.contexts[0].rendering[known].toLowerCase() !== (card.meanings[known] ?? '').toLowerCase() && (
+                card.contexts[0].rendering[known].toLowerCase() !== (meaningOf(base ?? card) ?? '').toLowerCase() && (
                 <div className="muted">
                   {t('practice.here')} <em>{card.contexts[0].rendering[known]}</em>
                 </div>
