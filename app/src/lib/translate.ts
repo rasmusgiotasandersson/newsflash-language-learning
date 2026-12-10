@@ -4,7 +4,7 @@
  * (see markup.ts). Paragraphs go in small chunks, several at once, and each answer is saved as it streams in.
  */
 import { t } from '../i18n';
-import { db, needsTranslation, type Article } from './db';
+import { db, needsTranslation, type Article, type Paragraph } from './db';
 import { ingestParagraph } from './glossary';
 import { languageName } from './languages';
 import { numbered, parseResponse, tokenize, type ParaAnalysis, type WordToken } from './markup';
@@ -104,6 +104,27 @@ export const userMessage = (indexes: number[], tokens: Map<number, WordToken[]>,
 
 const running = new Set<string>();
 
+/**
+ * The translations to keep when the publisher has changed an article's text: each paragraph whose kind and text
+ * are unchanged keeps its translation in every known language, wherever it now stands, and the rest are
+ * translated again. A translation with a paragraph left to translate is no longer done.
+ */
+export function carryOver(stored: Article, paragraphs: Paragraph[]): Article['analyses'] {
+  const unused = new Map<string, number[]>();
+  stored.paragraphs.forEach((p, i) => {
+    const key = `${p.kind}|${p.text}`;
+    unused.set(key, [...(unused.get(key) ?? []), i]);
+  });
+  const from = paragraphs.map((p) => unused.get(`${p.kind}|${p.text}`)?.shift());
+  return Object.fromEntries(
+    Object.entries(stored.analyses).map(([known, a]) => {
+      const paras = from.map((i) => (i === undefined ? null : (a.paras[i] ?? null)));
+      const finished = paragraphs.every((p, i) => !needsTranslation(p) || (paras[i] && !paras[i]!.partial));
+      return [known, { ...a, paras, status: a.status === 'done' && !finished ? 'pending' : a.status }];
+    }),
+  );
+}
+
 /** How often a streaming answer is saved, so the page shows the translation as it arrives. */
 const SAVE_EVERY_MS = 250;
 
@@ -112,6 +133,7 @@ export async function analyzeArticle(articleId: string, known: string, concurren
   const runKey = `${articleId}|${known}`;
   if (running.has(runKey)) return;
   running.add(runKey);
+  let changedDuringRun = false;
   try {
     const article = await db.articles.get(articleId);
     if (!article) return;
@@ -131,11 +153,14 @@ export async function analyzeArticle(articleId: string, known: string, concurren
     const system = systemPrompt(article.lang, known);
     const errors: string[] = [];
 
+    // A paragraph the publisher has changed since this run began is not saved: it stands elsewhere now, or no
+    // longer exists, and the next run translates the new text.
     const save = (parsed: Map<number, ParaAnalysis>, indexes: number[]) =>
-      setAnalysis(articleId, known, (a) => {
+      setAnalysis(articleId, known, (a, latest) => {
         const paras = [...a.paras];
         for (const i of indexes) {
           const para = parsed.get(i);
+          if (latest.paragraphs[i]?.text !== article.paragraphs[i].text) continue;
           if (para && !(paras[i] && !paras[i]!.partial)) paras[i] = para;
         }
         return { ...a, paras };
@@ -173,8 +198,10 @@ export async function analyzeArticle(articleId: string, known: string, concurren
     };
     await Promise.all(Array.from({ length: concurrency }, worker));
 
-    const after = (await db.articles.get(articleId))?.analyses[known];
-    const finished = after && article.paragraphs.every((p, i) => !needsTranslation(p) || (after.paras[i] && !after.paras[i]!.partial));
+    const latest = await db.articles.get(articleId);
+    if (latest && JSON.stringify(latest.paragraphs) !== JSON.stringify(article.paragraphs)) changedDuringRun = true;
+    const after = latest?.analyses[known];
+    const finished = latest && after && latest.paragraphs.every((p, i) => !needsTranslation(p) || (after.paras[i] && !after.paras[i]!.partial));
     await setAnalysis(articleId, known, (a) =>
       finished
         ? { ...a, status: 'done', error: undefined }
@@ -183,17 +210,18 @@ export async function analyzeArticle(articleId: string, known: string, concurren
   } finally {
     running.delete(runKey);
   }
+  if (changedDuringRun) await analyzeArticle(articleId, known, concurrency);
 }
 
 async function setAnalysis(
   articleId: string,
   known: string,
-  update: (a: Article['analyses'][string]) => Article['analyses'][string],
+  update: (a: Article['analyses'][string], article: Article) => Article['analyses'][string],
 ) {
   await db.transaction('rw', db.articles, async () => {
     const article = await db.articles.get(articleId);
     if (!article) return;
     const current = article.analyses[known] ?? { status: 'pending' as const, paras: [] };
-    await db.articles.update(articleId, { analyses: { ...article.analyses, [known]: update(current) } });
+    await db.articles.update(articleId, { analyses: { ...article.analyses, [known]: update(current, article) } });
   });
 }

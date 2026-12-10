@@ -6,7 +6,9 @@ import { parseWords, Staircase, TRIALS } from './placement';
 import { sentences } from './speech';
 import { parseGrammar, parseNumbers, parsePronunciations } from './pronunciation';
 import { newScore } from './scheduler';
-import { chunk } from './translate';
+import { carryOver, chunk } from './translate';
+import type { Article } from './db';
+import type { ParaAnalysis } from './markup';
 
 const TEXT = 'Für die AfD tritt der Spitzenkandidat Ulrich Siegmund an. Die CDU hat sich kurzfristig entschlossen.';
 
@@ -209,6 +211,50 @@ describe('chunk', () => {
     expect(chunk([p(100), p(50), p(30), p(200), p(10)], 160, 160)).toEqual([[0, 1], [2], [3], [4]]);
     // The first chunk is smaller, so the opening appears quickly.
     expect(chunk([p(10), p(40), p(30), p(50)], 160, 60)).toEqual([[0, 1], [2, 3]]);
+  });
+});
+
+describe('carryOver', () => {
+  const para = (s: string, partial = false): ParaAnalysis => ({ src: [{ t: s }], tgt: [], gloss: {}, partial });
+  const stored: Article = {
+    id: 'u', lang: 'de', source: 's', url: 'u', title: 'T', fetchedAt: 0,
+    paragraphs: [
+      { kind: 'h', text: 'Titel' },
+      { kind: 'byline', text: 'Von A' },
+      { kind: 'p', text: 'Eins.' },
+      { kind: 'p', text: 'Zwei.' },
+    ],
+    analyses: {
+      en: { status: 'done', format: 2, paras: [para('Titel'), null, para('Eins.'), para('Zwei.')] },
+      sv: { status: 'pending', format: 2, paras: [para('Titel'), null, para('Eins.', true), null] },
+    },
+  };
+
+  it('keeps unchanged paragraphs wherever they now stand, and drops changed ones', () => {
+    const fetched = [
+      { kind: 'h' as const, text: 'Titel' },
+      { kind: 'byline' as const, text: 'Von A' },
+      { kind: 'p' as const, text: 'Neu.' },
+      { kind: 'p' as const, text: 'Eins.' },
+      { kind: 'p' as const, text: 'Zwei, geändert.' },
+    ];
+    const a = carryOver(stored, fetched);
+    expect(a.en.paras).toEqual([para('Titel'), null, null, para('Eins.'), null]);
+    expect(a.en.status).toBe('pending');
+    expect(a.en.format).toBe(2);
+    // A half-streamed paragraph is kept as it is, and translated again by the next run.
+    expect(a.sv.paras).toEqual([para('Titel'), null, null, para('Eins.', true), null]);
+    expect(a.sv.status).toBe('pending');
+  });
+
+  it('stays done when only an untranslated paragraph changed', () => {
+    const fetched = stored.paragraphs.map((p) => (p.kind === 'byline' ? { ...p, text: 'Von B' } : p));
+    expect(carryOver(stored, fetched).en.status).toBe('done');
+  });
+
+  it('matches a repeated paragraph once per occurrence', () => {
+    const twice = { ...stored, paragraphs: [{ kind: 'p' as const, text: 'Ja.' }], analyses: { en: { status: 'done' as const, paras: [para('Ja.')] } } };
+    expect(carryOver(twice, [{ kind: 'p', text: 'Ja.' }, { kind: 'p', text: 'Ja.' }]).en.paras).toEqual([para('Ja.'), null]);
   });
 });
 

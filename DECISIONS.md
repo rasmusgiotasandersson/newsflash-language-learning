@@ -2,6 +2,7 @@
 
 The calls that shape this project, newest first: when, who made the call, what was decided, and where the substance and the change live. Who is the owner; the owner, on the agent's proposal; or an agent alone, which the owner then ratifies or reverses. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-11** · Owner, on the agent's proposal · When the publisher changes an article, the app shows the new text and keeps the translations of unchanged paragraphs, so an unfinished translation is no longer thrown away. → [PROJECT.md](PROJECT.md) "Sources" (how the first version works)
 - **2026-12-10** · Owner, on the agent's proposal · A form's card names which form it is (tense, person, case), from one more field in the model's glossary lines, and waits until its word has been practised or is known. → [PROJECT.md](PROJECT.md) "Flashcards", "Glossary" (how the first version works)
 - **2026-12-10** · Owner · Each form met gets a practice card of its own, and the glossary lists every form under its word. → [PROJECT.md](PROJECT.md) "Glossary", "Flashcards"
 - **2026-12-10** · Owner · Keep a log of who made each call and when, as a general part of the kit. → `.hemvist/AGENTS.md`, f9836ed

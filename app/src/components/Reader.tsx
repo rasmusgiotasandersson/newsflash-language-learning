@@ -8,7 +8,7 @@ import { formOf, type ParaAnalysis } from '../lib/markup';
 import { fillPronunciations } from '../lib/pronunciation';
 import { fetchTopStory } from '../lib/sources';
 import { sentences, speak, stop, useVoice } from '../lib/speech';
-import { analyzeArticle, FORMAT } from '../lib/translate';
+import { analyzeArticle, carryOver, FORMAT } from '../lib/translate';
 import { Pronunciation, SpeakerIcon } from './Speak';
 
 interface Highlight {
@@ -37,12 +37,13 @@ export function Reader({ settings }: { settings: Settings }) {
       setError(null);
       try {
         const fetched = await fetchTopStory(lang, index);
-        // Keep the stored article, with its translations, unless the publisher has since changed the text and
-        // it has no finished translation. Replacing it while it is being translated would lose the translation.
+        // When the publisher has changed the text since it was stored, the paragraphs that stayed the same keep
+        // their translations, and only the changed ones are translated again.
         const stored = await db.articles.get(fetched.url);
         const changed = JSON.stringify(stored?.paragraphs) !== JSON.stringify(fetched.paragraphs);
-        if (!stored || (changed && !Object.values(stored.analyses).some((a) => a.status === 'done'))) {
-          await db.articles.put({ ...fetched, id: fetched.url, lang, fetchedAt: stored?.fetchedAt ?? Date.now(), analyses: {} });
+        if (!stored || changed) {
+          const analyses = stored ? carryOver(stored, fetched.paragraphs) : {};
+          await db.articles.put({ ...fetched, id: fetched.url, lang, fetchedAt: stored?.fetchedAt ?? Date.now(), analyses });
         }
         setSelectedId(fetched.url);
         setStoryIndex(index);
