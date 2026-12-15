@@ -49,8 +49,17 @@ def main():
             print("\nFormula error(s) above: fix the table or the formula block.")
             return 1
 
+    markdown = [f for f in git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACM", "--", "*.md").split("\0") if f and Path(f).is_file()]
+    if markdown:
+        broken = subprocess.run(["uv", "run", ".hemvist/scripts/check_links.py", *markdown], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if broken.returncode:
+            print("Broken links in the markdown being committed:")
+            print(broken.stdout.rstrip())
+            print("\nFix the link, or rename with `uv run .hemvist/scripts/links.py OLD NEW` so links follow. Write a path that is not meant to be followed in `code`.")
+            return 1
+
     # Tests print their own negative-case messages, so show their output only when one fails.
-    for test in (".hemvist/scripts/test_eval_tables.py", ".hemvist/scripts/test_links.py", ".hemvist/modules/design/test_contrast.py"):
+    for test in (".hemvist/scripts/test_eval_tables.py", ".hemvist/scripts/test_links.py", ".hemvist/scripts/test_check_links.py", ".hemvist/modules/design/test_contrast.py"):
         r = subprocess.run(["uv", "run", test], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode:
             print(r.stdout + r.stderr + f"\nTest failed: {test}")

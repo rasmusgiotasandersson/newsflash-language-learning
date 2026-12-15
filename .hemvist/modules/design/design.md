@@ -2,7 +2,7 @@
 
 An optional module for projects that make something people will see: an app, a site, a deck, a product with a name. It has the agent work the way a senior designer at a good studio works with a founder or product manager: the designer leads the process and brings expertise and opinions, the person in the driver's seat brings the knowledge of the product and makes the decisions. It goes from the values and feel the product should carry all the way to a finished visual identity, and optionally a name, that fits this product and nothing else.
 
-A project adopts it with a line among the project-specific rules in its root `AGENTS.md`, such as: "Design work follows the design module, [.hemvist/modules/design/design.md](.hemvist/modules/design/design.md)." The agent reads this file when design work starts; it is not preloaded into every session.
+A project adopts it with a line among the project-specific rules in its root `AGENTS.md`, such as: `Design work follows the design module, [.hemvist/modules/design/design.md](.hemvist/modules/design/design.md).` The agent reads this file when design work starts; it is not preloaded into every session.
 
 ## Terms
 

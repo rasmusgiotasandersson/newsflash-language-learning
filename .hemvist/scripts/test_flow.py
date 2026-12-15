@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""End-to-end test of the template's own workflow: create a project from a clone, update it, contribute back, and the
-guards. It needs git and uv, takes about a minute, and runs only in the template repo (the one with new_project.py).
+"""End-to-end test of the upstream's own workflow: create a project from a clone, update it, contribute back, and the
+guards. It needs git and uv, takes about a minute, and runs only in the upstream repo (the one with new_project.py).
 
 Run with: uv run .hemvist/scripts/test_flow.py        (commit your changes first: the test clones what is committed)
 """
@@ -27,7 +27,7 @@ def git(*args, cwd):
     return run("git", *args, cwd=cwd).stdout
 
 
-@unittest.skipUnless((ROOT / "new_project.py").is_file() and shutil.which("git") and shutil.which("uv"), "needs the template repo, git and uv")
+@unittest.skipUnless((ROOT / "new_project.py").is_file() and shutil.which("git") and shutil.which("uv"), "needs the upstream repo, git and uv")
 class TestTemplateFlow(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -65,7 +65,7 @@ class TestTemplateFlow(unittest.TestCase):
         top = {p.name for p in proj.iterdir()}
         self.assertTrue({".hemvist", "AGENTS.md", "CLAUDE.md", "PROJECT.md"} <= top)
         self.assertTrue((proj / ".hemvist" / "upstream").is_file())               # the pin lives in the kit
-        self.assertFalse({"new_project.py", "README.md"} & top)   # the template's own root files are gone
+        self.assertFalse({"new_project.py", "README.md"} & top)   # the upstream's own root files are gone
         self.assertEqual(len(git("log", "--oneline", cwd=proj).split("\n")) - 1, 1)
         self.assertGreater(len(git("log", "--oneline", "upstream/master", cwd=proj).split("\n")), 5)   # upstream history kept, apart
         self.assertEqual(git("config", "core.hooksPath", cwd=proj).strip(), ".hemvist/githooks")
@@ -74,7 +74,8 @@ class TestTemplateFlow(unittest.TestCase):
         up = self.clone("up")
         target = up / ".hemvist" / "commands" / "consistency.md"
         target.write_text(target.read_text() + "upstream line\n")
-        git("commit", "-q", "-am", "upstream edit", cwd=up)
+        (up / ".hemvist" / "skeleton" / "NEW.md").write_text("a new starter file\n")
+        git("add", "-A", cwd=up); git("commit", "-q", "-m", "upstream edit", cwd=up)
         (up / "README.md").write_text("tweak\n"); git("commit", "-q", "-am", "root tweak", cwd=up)
         git("tag", "v9", cwd=up); git("push", "-q", "origin", "master", "v9", cwd=up)
 
@@ -86,6 +87,8 @@ class TestTemplateFlow(unittest.TestCase):
         self.assertIn("Updated", r.stdout)
         self.assertIn("upstream line", (proj / ".hemvist" / "commands" / "consistency.md").read_text())
         self.assertIn("my local rule", agents.read_text())
+        self.assertEqual((proj / "NEW.md").read_text(), "a new starter file\n")           # a new starter file, in a commit of its own
+        self.assertIn("NEW.md", git("log", "-1", "--name-only", "--format=", cwd=proj).split())
         self.assertEqual(git("tag", cwd=proj).strip(), "")                      # upstream tags never land in refs/tags
         self.assertIn("refs/upstream-tags/v9", git("for-each-ref", "refs/upstream-tags", cwd=proj))
         self.assertIn("Already at", run("uv", "run", ".hemvist/update.py", "v9", cwd=proj).stdout)
