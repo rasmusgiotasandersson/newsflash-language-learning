@@ -54,7 +54,7 @@ def main():
     need_uv()
     subprocess.run(["uv", "run", ".hemvist/scripts/sync_agent_context.py"], cwd=root, check=True)
     subprocess.run(["uv", "lock"], cwd=root, check=True)
-    print("Done. Next: ask an agent to start. PROJECT.md holds its first task.")
+    print("Done. Next: start your AI coding agent in this folder. In a new project, say hello and it begins the first conversation.")
 
 
 if __name__ == "__main__":

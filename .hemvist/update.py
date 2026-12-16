@@ -14,7 +14,6 @@ does only that second step, for the versions between OLD and NEW: what to run af
 update.py, which didn't.
 """
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -76,8 +75,6 @@ def finish(old, new, root):
         if src.is_file() and not dst.exists():
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
-            if rel == "PLAN.md":
-                drop_first_task(root, dst)
             copied.append(rel)
     agents, sync = root / "AGENTS.md", root / KIT / "scripts" / "sync_agent_context.py"
     synced = False
@@ -92,17 +89,6 @@ def finish(old, new, root):
     message = " and ".join(parts)
     git("commit", "-q", "--no-verify", "-m", message[0].upper() + message[1:], cwd=root)
     print(message[0].upper() + message[1:] + ".")
-
-
-def drop_first_task(root, plan):
-    """The starter plan's items point to PROJECT.md's first task (the interview). A project that has done it, and so
-    deleted that section, gets the plan without them."""
-    project = root / "PROJECT.md"
-    if project.is_file() and "## First task" in project.read_text(encoding="utf-8"):
-        return
-    lines = plan.read_text(encoding="utf-8").splitlines(keepends=True)
-    kept = "".join(l for l in lines if not (l.startswith("- ") and "(PROJECT.md)" in l))
-    plan.write_text(re.sub(r"\n{3,}", "\n\n", kept), encoding="utf-8")
 
 
 if __name__ == "__main__":

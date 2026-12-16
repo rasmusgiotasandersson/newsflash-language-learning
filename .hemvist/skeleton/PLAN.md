@@ -6,8 +6,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Next
 
-- Interview the people starting the project and write up what this project is (agent). → [PROJECT.md](PROJECT.md)
-
 ## Waiting on
 
 ## Later
