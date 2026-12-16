@@ -101,7 +101,9 @@ def finish(args):
         return 0
     if git("symbolic-ref", "--short", "HEAD", cwd=root).strip() != base:
         die(f"The main folder {root} is not on {base}; it has to be, so the branch can move forward.")
-    if git("status", "--porcelain", "--untracked-files=no", cwd=root).strip():
+    # transcripts/ is written into the main folder all the time, by whoever saves conversations there, and never by a
+    # working copy, so an uncommitted one is in no merge's way.
+    if git("status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)transcripts", cwd=root).strip():
         die(f"The main folder {root} has uncommitted changes to tracked files; commit or stash them first, then run this again.")
     if not git_ok("merge", "--ff-only", branch, cwd=root):
         die(f"{base} moved on since the rebase. Run finish again.")

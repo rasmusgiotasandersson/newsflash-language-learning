@@ -70,6 +70,19 @@ class TestTask(unittest.TestCase):
         self.assertEqual(self.run_task("drop", "x").returncode, 0)
         self.assertFalse(wc.exists())
 
+    def test_an_uncommitted_transcript_does_not_block_the_merge(self):
+        (self.root / "transcripts").mkdir()
+        (self.root / "transcripts" / "t.md").write_text("said\n")
+        self.commit("transcript")
+        self.run_task("start", "x")
+        wc = self.root / ".worktrees" / "x"
+        (wc / "b.txt").write_text("b\n")
+        self.commit("work", wc)
+        (self.root / "transcripts" / "t.md").write_text("said more\n")
+        r = self.run_task("finish", "--merge", cwd=wc)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((self.root / "transcripts" / "t.md").read_text(), "said more\n")
+
     def test_conflict_stops_with_the_files_named(self):
         self.run_task("start", "x")
         wc = self.root / ".worktrees" / "x"
