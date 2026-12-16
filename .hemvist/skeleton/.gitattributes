@@ -1,0 +1,3 @@
+# Lists with the newest entry at the top: two branches that each add one conflict on the same line, and keeping both is always right.
+DECISIONS.md merge=union
+DONE.md merge=union

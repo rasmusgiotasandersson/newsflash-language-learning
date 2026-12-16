@@ -59,7 +59,7 @@ def main():
             return 1
 
     # Tests print their own negative-case messages, so show their output only when one fails.
-    for test in (".hemvist/scripts/test_eval_tables.py", ".hemvist/scripts/test_links.py", ".hemvist/scripts/test_check_links.py", ".hemvist/modules/design/test_contrast.py"):
+    for test in (".hemvist/scripts/test_eval_tables.py", ".hemvist/scripts/test_links.py", ".hemvist/scripts/test_check_links.py", ".hemvist/scripts/test_task.py", ".hemvist/modules/design/test_contrast.py"):
         r = subprocess.run(["uv", "run", test], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode:
             print(r.stdout + r.stderr + f"\nTest failed: {test}")
