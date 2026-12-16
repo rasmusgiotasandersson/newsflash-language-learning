@@ -34,6 +34,9 @@ class TestTemplateFlow(unittest.TestCase):
         cls.tmp = Path(tempfile.mkdtemp())
         cls.hub = cls.tmp / "hub.git"
         git("clone", "-q", "--bare", str(ROOT), str(cls.hub), cwd=cls.tmp)
+        # What is tested is what is checked out here, on master or on a task's branch.
+        git("update-ref", "refs/heads/master", git("rev-parse", "HEAD", cwd=ROOT).strip(), cwd=cls.hub)
+        git("symbolic-ref", "HEAD", "refs/heads/master", cwd=cls.hub)
 
     @classmethod
     def tearDownClass(cls):
@@ -118,6 +121,39 @@ class TestTemplateFlow(unittest.TestCase):
         git("commit", "-q", "-am", "second upstream edit", cwd=up); git("push", "-q", "origin", "master", cwd=up)
         self.assertIn("Updated", run("uv", "run", ".hemvist/update.py", cwd=mate).stdout)
         self.assertIn("upstream", git("remote", cwd=mate))
+
+    @unittest.skipIf(os.name == "nt", "the stand-in gh is a shell script")
+    def test_contribute_to_github_counts_as_sent_only_with_a_pull_request(self):
+        proj = self.clone("gh-project")
+        r = self.convert(proj)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        # Local repositories stand in for GitHub: "github.com" in the path is what selects the pull-request route.
+        upstream, fork = self.tmp / "github.com" / "owner" / "kit.git", self.tmp / "fork.git"
+        for repo in (upstream, fork):
+            git("clone", "-q", "--bare", str(self.hub), str(repo), cwd=self.tmp)
+        git("config", "-f", ".hemvist/upstream", "upstream.url", str(upstream), cwd=proj)
+        git("commit", "-q", "-am", "Point at the stand-in upstream", "--no-verify", cwd=proj)
+        stub = self.tmp / "bin" / "gh"
+        stub.parent.mkdir()
+        stub.write_text('#!/bin/sh\ncase "$1 $2" in\n  "api user") echo someone ;;\n  "api -X") echo someone/kit ;;\n  "pr create") printf "%s\\n" "$@" > "$(dirname "$0")/pr"; exit "${PR_EXIT:-0}" ;;\nesac\n')
+        stub.chmod(0o755)
+        agents = proj / ".hemvist" / "AGENTS.md"
+        agents.write_text(agents.read_text() + "a rule to send\n")
+        git("commit", "-q", "-am", "AGENTS: a rule to send", cwd=proj)
+
+        env = {**ENV, "PATH": f"{stub.parent}{os.pathsep}{ENV['PATH']}", "FORK_URL": str(fork)}
+
+        def contribute(**extra):
+            return subprocess.run(["uv", "run", ".hemvist/contribute.py"], cwd=proj, env={**env, **extra}, capture_output=True, text=True, encoding="utf-8")
+
+        failed = contribute(PR_EXIT="1")
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("could not be opened", failed.stderr)
+        again = contribute()
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertNotIn("No new commits", again.stdout)
+        self.assertIn("--title\nAGENTS: a rule to send\n", (stub.parent / "pr").read_text())   # named after the commit
+        self.assertIn("No new commits", contribute().stdout)
 
 
 if __name__ == "__main__":
