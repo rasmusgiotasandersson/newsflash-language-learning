@@ -2,11 +2,13 @@
 
 ## Now
 
+- Test the app privately on an Android phone, over a cable: Rasmus [plan](plans/android-phone.md)
+
 ## Next
 
 ## Waiting on
 
-- Put the app on an Android phone: Rasmus decides where it is published [plan](plans/android-phone.md)
+- Put the app on an Android phone: Rasmus decides where it is published [plan](plans/android-phone.md) → [plan](plans/put-the-app-on-an-android-phone-rasmus-decides-whe.md)
 
 ## Later
 
