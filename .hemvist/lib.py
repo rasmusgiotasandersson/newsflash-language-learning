@@ -1,16 +1,16 @@
 """Shared by update.py, contribute.py, bootstrap.py and new_project.py. Standard library only.
 
-A project's kit is the .hemvist/ folder. Where it came from is recorded inside it, in .hemvist/upstream (git-config format):
+A project's copy of Hemvist core is its .hemvist/ folder. Where it came from is recorded inside it, in .hemvist/upstream (git-config format):
     [upstream] url = <address of the upstream>   commit = <upstream commit .hemvist/ was last synced to>
-The upstream is the repository the kit is taken from and improvements are sent back to. A repo without the file is
+The upstream is the repository the core is taken from and improvements are sent back to. A repo without the file is
 an upstream itself: its .hemvist/ is the source.
 """
 import subprocess
 import sys
 from pathlib import Path
 
-KIT = ".hemvist"
-SOURCE_FILE = f"{KIT}/upstream"
+CORE = ".hemvist"
+SOURCE_FILE = f"{CORE}/upstream"
 REMOTE = "upstream"
 
 
@@ -46,7 +46,7 @@ def source_set(key, value, root):
 def require_project():
     root = project_root()
     if not (root / SOURCE_FILE).exists():
-        die(f"This repo has no upstream (no {SOURCE_FILE}): its {KIT}/ is the source, so there is nothing to update from or send to.")
+        die(f"This repo has no upstream (no {SOURCE_FILE}): its {CORE}/ is the source, so there is nothing to update from or send to.")
     return root
 
 
@@ -78,14 +78,14 @@ def resolve(ref, root):
     return None
 
 
-def kit_diff(old, new, root):
-    """The changes to the kit between two upstream commits, as a patch. The upstream's own record of where its kit
+def core_diff(old, new, root):
+    """The changes to the core between two upstream commits, as a patch. The upstream's own record of where its core
     came from (when the upstream is itself a project) is not part of it."""
-    return subprocess.run(["git", "diff", "--binary", old, new, "--", KIT, f":(exclude){SOURCE_FILE}"], cwd=root, capture_output=True)
+    return subprocess.run(["git", "diff", "--binary", old, new, "--", CORE, f":(exclude){SOURCE_FILE}"], cwd=root, capture_output=True)
 
 
 def need_uv():
     import shutil
     if not shutil.which("uv"):
-        die("uv is missing. It runs the kit's Python scripts on every operating system and brings the Python version it needs.\n"
+        die("uv is missing. It runs the core's Python scripts on every operating system and brings the Python version it needs.\n"
             "Install it by following https://docs.astral.sh/uv/getting-started/installation/ (it lists each OS), then run this again.")

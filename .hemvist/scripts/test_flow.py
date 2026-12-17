@@ -67,7 +67,7 @@ class TestTemplateFlow(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         top = {p.name for p in proj.iterdir()}
         self.assertTrue({".hemvist", "AGENTS.md", "CLAUDE.md", "PROJECT.md"} <= top)
-        self.assertTrue((proj / ".hemvist" / "upstream").is_file())               # the pin lives in the kit
+        self.assertTrue((proj / ".hemvist" / "upstream").is_file())               # the pin lives in the core
         self.assertFalse({"new_project.py", "README.md"} & top)   # the upstream's own root files are gone
         self.assertEqual(len(git("log", "--oneline", cwd=proj).split("\n")) - 1, 1)
         self.assertGreater(len(git("log", "--oneline", "upstream/master", cwd=proj).split("\n")), 5)   # upstream history kept, apart
@@ -128,14 +128,14 @@ class TestTemplateFlow(unittest.TestCase):
         r = self.convert(proj)
         self.assertEqual(r.returncode, 0, r.stderr)
         # Local repositories stand in for GitHub: "github.com" in the path is what selects the pull-request route.
-        upstream, fork = self.tmp / "github.com" / "owner" / "kit.git", self.tmp / "fork.git"
+        upstream, fork = self.tmp / "github.com" / "owner" / "core.git", self.tmp / "fork.git"
         for repo in (upstream, fork):
             git("clone", "-q", "--bare", str(self.hub), str(repo), cwd=self.tmp)
         git("config", "-f", ".hemvist/upstream", "upstream.url", str(upstream), cwd=proj)
         git("commit", "-q", "-am", "Point at the stand-in upstream", "--no-verify", cwd=proj)
         stub = self.tmp / "bin" / "gh"
         stub.parent.mkdir()
-        stub.write_text('#!/bin/sh\ncase "$1 $2" in\n  "api user") echo someone ;;\n  "api -X") echo someone/kit ;;\n  "pr create") printf "%s\\n" "$@" > "$(dirname "$0")/pr"; exit "${PR_EXIT:-0}" ;;\nesac\n')
+        stub.write_text('#!/bin/sh\ncase "$1 $2" in\n  "api user") echo someone ;;\n  "api -X") echo someone/core ;;\n  "pr create") printf "%s\\n" "$@" > "$(dirname "$0")/pr"; exit "${PR_EXIT:-0}" ;;\nesac\n')
         stub.chmod(0o755)
         agents = proj / ".hemvist" / "AGENTS.md"
         agents.write_text(agents.read_text() + "a rule to send\n")

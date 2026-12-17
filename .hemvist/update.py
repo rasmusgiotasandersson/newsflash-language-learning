@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Take a newer version of the kit from the upstream into this project. Run from the project:
+"""Take a newer version of the core from the upstream into this project. Run from the project:
     uv run .hemvist/update.py            (the upstream's latest master)
     uv run .hemvist/update.py v1.2       (a specific tag, branch or commit of the upstream)
 
@@ -18,7 +18,7 @@ import shutil
 import subprocess
 import sys
 
-from lib import KIT, SOURCE_FILE, die, ensure_remote, git, kit_diff, require_project, resolve, source_get, source_set
+from lib import CORE, SOURCE_FILE, die, ensure_remote, git, core_diff, require_project, resolve, source_get, source_set
 
 
 def main():
@@ -31,7 +31,7 @@ def main():
             die("No such version in the upstream.")
         finish(old, new, root)
         return
-    if git("status", "--porcelain", "--", KIT, cwd=root).strip():
+    if git("status", "--porcelain", "--", CORE, cwd=root).strip():
         die("Commit your changes to .hemvist/ first.")
     if git("diff", "--cached", "--name-only", cwd=root).strip():
         die("Commit or unstage what is staged first.")
@@ -47,7 +47,7 @@ def main():
         print(f"Already at {short(new)}.")
         return
 
-    r = kit_diff(old, new, root)
+    r = core_diff(old, new, root)
     if r.returncode:
         die(f"Cannot compare with {short(old)}: it is missing from the upstream's history.")
     source_set("commit", new, root)
@@ -57,16 +57,16 @@ def main():
         if a.returncode:
             die("\nSome changes conflict with your edits to .hemvist/. Fix the files listed above, git add them,\n"
                 "then commit. To give up instead: git reset --hard HEAD")
-    git("commit", "-q", "--no-verify", "-m", f"Update {KIT} to {short(new)} (from {short(old)})", cwd=root)
+    git("commit", "-q", "--no-verify", "-m", f"Update {CORE} to {short(new)} (from {short(old)})", cwd=root)
     print(f"Updated .hemvist/ to {short(new)}.")
     finish(old, new, root)
 
 
 def finish(old, new, root):
-    """What a kit update changes outside .hemvist/, as one commit: the starter files new in the kit's skeleton between
+    """What a core update changes outside .hemvist/, as one commit: the starter files new in the core's skeleton between
     two upstream commits that the project lacks (only new ones: a starter file the project once had and deleted stays
-    deleted), and the root AGENTS.md's preloaded copy of the kit's rules."""
-    skeleton = f"{KIT}/skeleton/"
+    deleted), and the root AGENTS.md's preloaded copy of the core's rules."""
+    skeleton = f"{CORE}/skeleton/"
     added = git("diff", "--name-only", "--diff-filter=A", old, new, "--", skeleton, cwd=root).split()
     copied = []
     for f in added:
@@ -76,7 +76,7 @@ def finish(old, new, root):
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
             copied.append(rel)
-    agents, sync = root / "AGENTS.md", root / KIT / "scripts" / "sync_agent_context.py"
+    agents, sync = root / "AGENTS.md", root / CORE / "scripts" / "sync_agent_context.py"
     synced = False
     if agents.is_file() and sync.is_file() and not git("status", "--porcelain", "--", "AGENTS.md", cwd=root).strip():
         before = agents.read_bytes()
@@ -85,7 +85,7 @@ def finish(old, new, root):
     if not copied and not synced:
         return
     git("add", "--", *copied, *(["AGENTS.md"] if synced else []), cwd=root)
-    parts = ([f"add the kit's new starter files ({', '.join(copied)})"] if copied else []) + (["bring AGENTS.md's preload up to date"] if synced else [])
+    parts = ([f"add the core's new starter files ({', '.join(copied)})"] if copied else []) + (["bring AGENTS.md's preload up to date"] if synced else [])
     message = " and ".join(parts)
     git("commit", "-q", "--no-verify", "-m", message[0].upper() + message[1:], cwd=root)
     print(message[0].upper() + message[1:] + ".")

@@ -12,10 +12,11 @@ is a second folder of the same project, with its own branch. The routine steps a
 the rebase conflicts or the tests fail. The main branch only ever moves forward (a fast-forward), so its history stays
 a straight line. Moving it forward is a separate step (--merge) because the person decides what reaches it.
 
-Claim the plan item on the main branch first (the kit's rule), then start the working copy from that commit.
+Claim the plan item on the main branch first (the core's rule), then start the working copy from that commit.
 Standard library only.
 """
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -41,7 +42,7 @@ def main_branch(root):
 
 
 def quick_tests(root):
-    """The kit's quick tests, the same ones the commit hook runs, plus any the person adds with --test."""
+    """The core's quick tests, the same ones the commit hook runs, plus any the person adds with --test."""
     found = sorted((root / ".hemvist" / "scripts").glob("test_*.py")) + sorted((root / ".hemvist" / "modules").glob("*/test_*.py"))
     return [str(p.relative_to(root)) for p in found if p.name != "test_flow.py"]
 
@@ -72,7 +73,55 @@ def current_task():
     return root, branch
 
 
+def settle_plan(here):
+    """Resolve a rebase conflict that is only PLAN.md's lists, which every finished item changes at the same spot.
+
+    A finished item removes its own line from the plan, so two items finishing one after the other touch neighbouring
+    lines and git calls it a conflict. Each conflicted hunk is resolved by keeping the main branch's lines, minus the
+    lines this commit deleted, plus the lines it added. Returns False, touching nothing, for any other conflict."""
+    if git("diff", "--name-only", "--diff-filter=U", cwd=here).split() != ["PLAN.md"]:
+        return False
+    def lines_of(rev):
+        r = subprocess.run(["git", "show", f"{rev}:PLAN.md"], cwd=here, capture_output=True, text=True)
+        return r.stdout.splitlines() if r.returncode == 0 else []
+    mine = lines_of("REBASE_HEAD")
+    base = lines_of("REBASE_HEAD~1")
+    deleted, kept = set(base) - set(mine), set(base)
+    out, side, ours, theirs = [], None, [], []
+    for line in (here / "PLAN.md").read_text().splitlines():
+        if line.startswith("<<<<<<< "):
+            side, ours, theirs = "ours", [], []
+        elif line.startswith("=======") and side == "ours":
+            side = "theirs"
+        elif line.startswith(">>>>>>> ") and side == "theirs":
+            out += [l for l in ours if l not in deleted] + [l for l in theirs if l not in ours and l not in kept]
+            side = None
+        elif side == "ours":
+            ours.append(line)
+        elif side == "theirs":
+            theirs.append(line)
+        else:
+            out.append(line)
+    if side:
+        return False
+    (here / "PLAN.md").write_text("\n".join(out) + "\n")
+    git("add", "PLAN.md", cwd=here)
+    return True
+
+
+def rebase(here, base):
+    """Rebase onto the main branch, settling plan-only conflicts on the way. Returns the last git result."""
+    env = {**os.environ, "GIT_EDITOR": "true"}
+    r = subprocess.run(["git", "rebase", base], cwd=here, capture_output=True, text=True, env=env)
+    while r.returncode and settle_plan(here):
+        r = subprocess.run(["git", "rebase", "--continue"], cwd=here, capture_output=True, text=True, env=env)
+    return r
+
+
 def finish(args):
+    for d in ("rebase-merge", "rebase-apply"):
+        if (Path(git("rev-parse", "--git-path", d).strip())).exists():
+            die("A rebase is still under way here. Finish it (`git rebase --continue`) or give it up (`git rebase --abort`), then run finish again.")
     here, branch = current_task()
     root = main_checkout()
     base = main_branch(root)
@@ -80,7 +129,7 @@ def finish(args):
         die("This working copy has uncommitted changes. Commit them (only your own files) and run finish again.")
     # Rebase rather than merge: a merge commit mixing .hemvist/ with project files is refused by the commit hook,
     # and a rebase keeps the main branch a straight line.
-    r = subprocess.run(["git", "rebase", base], cwd=here, capture_output=True, text=True)
+    r = rebase(here, base)
     if r.returncode:
         conflicts = git("diff", "--name-only", "--diff-filter=U", cwd=here).split()
         print(r.stdout + r.stderr)
@@ -102,11 +151,14 @@ def finish(args):
     if git("symbolic-ref", "--short", "HEAD", cwd=root).strip() != base:
         die(f"The main folder {root} is not on {base}; it has to be, so the branch can move forward.")
     # transcripts/ is written into the main folder all the time, by whoever saves conversations there, and never by a
-    # working copy, so an uncommitted one is in no merge's way.
-    if git("status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)transcripts", cwd=root).strip():
-        die(f"The main folder {root} has uncommitted changes to tracked files; commit or stash them first, then run this again.")
-    if not git_ok("merge", "--ff-only", branch, cwd=root):
+    # working copy. Other uncommitted edits there are no obstacle either unless they touch what this branch changes:
+    # git itself refuses a fast-forward only in that case.
+    if not git_ok("merge-base", "--is-ancestor", base, branch, cwd=root):
         die(f"{base} moved on since the rebase. Run finish again.")
+    r = subprocess.run(["git", "merge", "--ff-only", branch], cwd=root, capture_output=True, text=True)
+    if r.returncode:
+        die(f"{base} could not move forward: the main folder {root} has uncommitted changes to files this branch changes. "
+            f"Commit or set those aside, then run finish --merge again.\n{r.stderr.strip()}")
     print(f"{base} now includes {branch}. Remove the working copy with: uv run .hemvist/scripts/task.py drop {branch[len(PREFIX):]}")
     return 0
 

@@ -19,7 +19,7 @@ def main():
         return 1
 
     # A commit may change .hemvist/ or the project's own files, never both: .hemvist/ commits are sent
-    # upstream as pull requests, so their messages must describe only the kit.
+    # upstream as pull requests, so their messages must describe only the core.
     staged = [f for f in git("diff", "--cached", "--name-only", "-z").split("\0") if f and f != ".hemvist/upstream"]   # the version record may ride along
     if any(f.startswith(".hemvist/") for f in staged) and any(not f.startswith(".hemvist/") for f in staged):
         print("This commit changes both .hemvist/ and project files:")

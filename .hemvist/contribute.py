@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import time
 
-from lib import KIT, REMOTE, SOURCE_FILE, die, ensure_remote, git, require_project, resolve, source_get
+from lib import CORE, REMOTE, SOURCE_FILE, die, ensure_remote, git, require_project, resolve, source_get
 
 
 def gh(*args):
@@ -50,7 +50,7 @@ def describe(tip, cwd):
 
 def main():
     root = require_project()
-    if git("status", "--porcelain", "--", KIT, cwd=root).strip():
+    if git("status", "--porcelain", "--", CORE, cwd=root).strip():
         die("Commit your changes to .hemvist/ first.")
     ensure_remote(root)
     url = source_get("url", root)
@@ -62,7 +62,7 @@ def main():
     # What to send: commits that changed .hemvist/ (not updates), after the last contribution.
     r = subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/{REMOTE}/contributed"], cwd=root, capture_output=True, text=True)
     since = r.stdout.strip()
-    log = ["log", "--reverse", "--no-merges", "--format=%H", f"{since}..HEAD" if since else "HEAD", "--", KIT]
+    log = ["log", "--reverse", "--no-merges", "--format=%H", f"{since}..HEAD" if since else "HEAD", "--", CORE]
     commits = []
     for c in git(*log, cwd=root).split():
         files = git("diff-tree", "--root", "--no-commit-id", "--name-only", "-r", c, cwd=root).split("\n")
@@ -71,7 +71,7 @@ def main():
             continue
         if any(not f.startswith(".hemvist/") for f in files):
             die(f"Commit {git('log', '-1', '--format=%h %s', c, cwd=root).strip()} changes .hemvist/ and other files. "
-                f"Split it so the {KIT}/ part stands alone.")
+                f"Split it so the {CORE}/ part stands alone.")
         commits.append(c)
     if not commits:
         print("No new commits to .hemvist/ to send.")
@@ -84,7 +84,7 @@ def main():
     try:
         sent = 0
         for c in commits:
-            patch = subprocess.run(["git", "diff", "--binary", f"{c}^", c, "--", KIT, f":(exclude){SOURCE_FILE}"], cwd=root, capture_output=True).stdout
+            patch = subprocess.run(["git", "diff", "--binary", f"{c}^", c, "--", CORE, f":(exclude){SOURCE_FILE}"], cwd=root, capture_output=True).stdout
             if subprocess.run(["git", "apply", "--3way", "--index"], cwd=wt, input=patch).returncode:
                 die(f"Commit {git('log', '-1', '--format=%h %s', c, cwd=root).strip()} does not apply to the upstream's latest version. "
                     "If it builds on an earlier contribution that is not merged yet, wait for that; otherwise run .hemvist/update.py, then try again.")

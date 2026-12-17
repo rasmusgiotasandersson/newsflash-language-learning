@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run from a repo that has the kit in .hemvist/ (new_project.py does this for a new project; run it again
+"""Run from a repo that has the core in .hemvist/ (new_project.py does this for a new project; run it again
 once in a fresh clone of an existing project to enable its pre-commit hook):
     uv run .hemvist/bootstrap.py
 
@@ -22,7 +22,7 @@ def main():
     os.chdir(root)
     skeleton = root / ".hemvist" / "skeleton"
     if not skeleton.is_dir():
-        die("No .hemvist/skeleton: this repo has no kit.")
+        die("No .hemvist/skeleton: this repo has no core.")
 
     for src in sorted(skeleton.rglob("*")):          # never overwrite a file the project already owns
         if src.name in JUNK:
@@ -41,7 +41,7 @@ def main():
         except (OSError, NotImplementedError):
             shutil.copytree(target, link)
             print("Note: a symbolic link could not be created (on Windows that needs Developer Mode), so .claude/commands is a copy.\n"
-                  "Run this script again after updating the kit to refresh it.")
+                  "Run this script again after updating the core to refresh it.")
     elif link.is_dir() and not link.is_symlink():    # the copy made above on an earlier run
         shutil.copytree(target, link, dirs_exist_ok=True)
 

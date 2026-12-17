@@ -106,7 +106,7 @@ ROLES = {
     "PROJECT.md": "every session loads it (CLAUDE.md imports it); it records what the project is",
     "PLAN.md": "agents read and update it; it holds the work ahead and who holds each piece",
     "DECISIONS.md": "logs who made each call that shapes the project, when and why",
-    ".hemvist/upstream": "records which upstream version of the kit this project uses; update.py and contribute.py need it",
+    ".hemvist/upstream": "records which upstream version of the core this project uses; update.py and contribute.py need it",
     "pyproject.toml": "uv uses it to run the project's Python scripts",
     "uv.lock": "uv uses it to run the project's Python scripts",
     ".python-version": "uv uses it to choose the Python version for the project's scripts",
@@ -116,7 +116,7 @@ ROLES = {
     "new_project.py": "turns a fresh clone of the upstream into a project",
 }
 PREFIX_ROLES = [
-    (".hemvist/", "part of the kit this project runs on (rules, scripts, the pre-commit hook); a kit update restores it"),
+    (".hemvist/", "part of the core this project runs on (rules, scripts, the pre-commit hook); a core update restores it"),
     (".claude/", "Claude Code's configuration, including the /consistency slash commands"),
     (".cursor/", "Cursor's pointer to the process rules"),
     (".github/copilot-instructions.md", "GitHub Copilot's pointer to the process rules"),
