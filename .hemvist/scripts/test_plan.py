@@ -179,6 +179,17 @@ class TestCommands(unittest.TestCase):
         code, fin = self.run_plan("finished")
         self.assertEqual([(f["text"], f["how"]) for f in fin], [("First (agent).", "done")])
 
+    def test_finish_lists_the_pages_that_mention_the_item(self):
+        self.run_plan("add", "--section", "Now", "--what", "Ship the board: all of it", "--who", "agent")
+        (self.root / "plans").mkdir()
+        (self.root / "plans" / "other.md").write_text("Related: ship the board is still open.\n")
+        (self.root / "notes.md").write_text("Nothing about it here.\n")
+        sh("git", "add", "-A", cwd=self.root)
+        sh("git", "commit", "-q", "-m", "pages", cwd=self.root)
+        code, out = self.run_plan("finish", "--item", "Ship the board: all of it (agent).")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["mentions"], ["plans/other.md"])
+
     def test_claim_commits_plan_file_and_moves_item(self):
         (self.root / "plans").mkdir()
         (self.root / "plans" / "second.md").write_text("The plan.\n")

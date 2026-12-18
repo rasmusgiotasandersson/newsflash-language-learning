@@ -9,7 +9,7 @@
     uv run .hemvist/scripts/plan.py claim --item ITEM --file plans/NAME.md   move the item to Now, link its plan file, commit both
     uv run .hemvist/scripts/plan.py link --item ITEM --file plans/NAME.md   add the plan link to the item's line, in the file only
     uv run .hemvist/scripts/plan.py page --file plans/NAME.md [--item ITEM] [--edited]   commit an item's plan page (and its link, with --item)
-    uv run .hemvist/scripts/plan.py finish --item ITEM [--how done|dropped]  move the item's line to the top of DONE.md
+    uv run .hemvist/scripts/plan.py finish --item ITEM [--how done|dropped]  move the item's line to the top of DONE.md; the JSON lists `mentions`, the files that name the item, to read again
     uv run .hemvist/scripts/plan.py finished [--limit N]                    what left the plan, newest first, as JSON
 
 An ITEM is the item's text as PLAN.md has it (its plan link may be left out). Every change is committed at once, on its own:
@@ -372,6 +372,28 @@ def finished(root, limit=40):
     return sorted(from_done + older, key=lambda f: -f["when"])[:limit]
 
 
+def mentions(root, item, own=None):
+    """Markdown files that name an item, by its plan file or by its short title (the text before the first colon or full
+    stop, at least two words), so what they say about it can be read again when it finishes. Not PLAN.md, DONE.md,
+    DECISIONS.md, transcripts or the item's own plan file."""
+    root = Path(root)
+    key = item_key(item)
+    own = own or (PLAN_LINK.search(item).group(1) if PLAN_LINK.search(item) else None)
+    title = re.split(r"[:.]\s", re.sub(r"[`*]", "", re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", re.split(r"\s+→\s+", key)[0])))[0].strip().lower()
+    needles = [title] if len(title.split()) >= 2 else []
+    if own:
+        needles.append(Path(own).name.lower())
+    r = _git(root, "ls-files", "--", "*.md")
+    out = []
+    for f in r.stdout.split("\n") if not r.returncode else []:
+        if not f or f in ("PLAN.md", "DONE.md", "DECISIONS.md") or f == own or f.startswith(("transcripts/", ".hemvist/", "scratch/")):
+            continue
+        p = root / f
+        if p.exists() and any(n in p.read_text(encoding="utf-8", errors="replace").lower() for n in needles):
+            out.append(f)
+    return sorted(out)
+
+
 # ── Committing a change on its own ───────────────────────────────────────────────────────────────────────────────
 def _git(root, *args, env=None, input=None):
     e = {k: v for k, v in os.environ.items()} if env is None else env
@@ -506,7 +528,11 @@ def run(args):
     if args.cmd == "finish":
         how = "dropped" if args.how == "dropped" else "done"
         msg = f'PLAN.md: drop "{what_of(args.item)}"' if how == "dropped" else f'PLAN.md: "{what_of(args.item)}" is done'
-        return change(root, {"PLAN.md": lambda t: remove_item(t, args.item), "DONE.md": lambda t: add_done(t, args.item, how)}, msg, commit=c)
+        plan_text = (root / "PLAN.md").read_text(encoding="utf-8")
+        line = next((x for s in parse_plan(plan_text) for x in s["items"] if alike(x, args.item)), args.item)
+        out = change(root, {"PLAN.md": lambda t: remove_item(t, args.item), "DONE.md": lambda t: add_done(t, args.item, how)}, msg, commit=c)
+        out["mentions"] = mentions(root, line)
+        return out
     if args.cmd == "link":
         p = root / "PLAN.md"
         if p.exists():
