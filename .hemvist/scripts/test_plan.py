@@ -155,11 +155,11 @@ class TestCommands(unittest.TestCase):
         sh("git", "add", "other.txt", cwd=self.root)             # staged by someone else
         code, out = self.run_plan("add", "--section", "Later", "--what", "Another idea", "--who", "agent")
         self.assertEqual((code, out["committed"]), (0, True))
-        self.assertEqual(self.subject(), 'PLAN.md: add "Another idea" to Later')
+        self.assertEqual(self.subject(), 'PLAN.md: add "#1 Another idea" to Later')
         self.assertEqual(sh("git", "show", "--name-only", "--format=", "HEAD", cwd=self.root).stdout.split(), ["PLAN.md"])
         status = sh("git", "status", "--porcelain", cwd=self.root).stdout
         self.assertEqual(status.strip(), "M  other.txt")        # still staged, untouched
-        self.assertIn("- Another idea (agent).", (self.root / "PLAN.md").read_text())
+        self.assertIn("- #1 Another idea (agent).", (self.root / "PLAN.md").read_text())
 
     def test_uncommitted_plan_edit_is_not_swept_in(self):
         (self.root / "PLAN.md").write_text(PLAN + "\n- stray local line\n")
@@ -186,9 +186,58 @@ class TestCommands(unittest.TestCase):
         (self.root / "notes.md").write_text("Nothing about it here.\n")
         sh("git", "add", "-A", cwd=self.root)
         sh("git", "commit", "-q", "-m", "pages", cwd=self.root)
-        code, out = self.run_plan("finish", "--item", "Ship the board: all of it (agent).")
+        code, out = self.run_plan("finish", "--item", "#1 Ship the board: all of it (agent).")
         self.assertEqual(code, 0, out)
         self.assertEqual(out["mentions"], ["plans/other.md"])
+
+    def test_add_numbers_items_consecutively_and_keeps_a_given_number(self):
+        (self.root / "DONE.md").write_text("# DONE.md\n\n- **2026-01-01** · Done · #7 Old work (agent).\n")
+        (self.root / "plans").mkdir()
+        (self.root / "plans" / "9-some-plan.md").write_text("x\n")
+        sh("git", "add", "-A", cwd=self.root)
+        sh("git", "commit", "-q", "-m", "more", cwd=self.root)
+        code, out = self.run_plan("add", "--section", "Later", "--what", "Fresh idea", "--who", "agent")
+        self.assertEqual(code, 0, out)
+        self.assertIn("- #10 Fresh idea (agent).", (self.root / "PLAN.md").read_text())
+        self.run_plan("add", "--section", "Later", "--what", "#3 Chosen number")
+        self.assertIn("- #3 Chosen number.", (self.root / "PLAN.md").read_text())
+
+    def test_the_number_decides_whether_two_lines_are_one_item(self):
+        self.assertTrue(plan.alike("#4 Build it (agent).", "#4 Build the thing quite differently (Rasmus)."))
+        self.assertFalse(plan.alike("#4 Build the board (agent).", "#5 Build the board (agent)."))
+        self.assertTrue(plan.alike("#4 Build the board (agent).", "Build the board (agent)."))
+        self.assertEqual(plan.reword("#4 Old (agent). → [x](x.md)", "New wording"), "#4 New wording (agent). → [x](x.md)")
+        self.assertEqual(plan.reword("#4 Old (agent).", "#9 Other"), "#9 Other (agent).")
+
+    def test_number_backfills_oldest_first_and_renames_plan_files(self):
+        (self.root / "plans").mkdir()
+        (self.root / "plans" / "build.md").write_text("Plan.\n")
+        (self.root / "plans" / "old.md").write_text("Old plan.\n")
+        (self.root / "DONE.md").write_text("# DONE.md\n\nIntro.\n\n- **2026-02-01** · Done · Newer (agent).\n- **2026-01-01** · Done · Older (agent). → [plan](plans/old.md)\n")
+        (self.root / "PLAN.md").write_text(PLAN)
+        (self.root / "ref.md").write_text("See [the old plan](plans/old.md).\n")
+        sh("git", "add", "-A", cwd=self.root)
+        sh("git", "commit", "-q", "-m", "setup", cwd=self.root)
+        code, out = self.run_plan("number")
+        self.assertEqual((code, out["numbered"]), (0, 6), out)
+        done = (self.root / "DONE.md").read_text()
+        self.assertIn("· Done · #2 Newer (agent).", done)
+        self.assertIn("· Done · #1 Older (agent). → [plan](plans/1-old.md)", done)
+        self.assertIn("- #3 Build the board (agent). → [PROJECT.md](PROJECT.md#x) · [plan](plans/3-build.md)", (self.root / "PLAN.md").read_text())
+        self.assertIn("1. #4 First (agent).", (self.root / "PLAN.md").read_text())
+        self.assertTrue((self.root / "plans" / "1-old.md").exists() and not (self.root / "plans" / "old.md").exists())
+        self.assertIn("(plans/1-old.md)", (self.root / "ref.md").read_text())
+        code, again = self.run_plan("number")
+        self.assertEqual(again["numbered"], 0)
+
+    def test_mentions_finds_the_number(self):
+        self.run_plan("add", "--section", "Now", "--what", "Ship it", "--who", "agent")
+        (self.root / "other.md").write_text("Waits on #1 and not #12.\n")
+        (self.root / "unrelated.md").write_text("Only #12 here.\n")
+        sh("git", "add", "-A", cwd=self.root)
+        sh("git", "commit", "-q", "-m", "pages", cwd=self.root)
+        code, out = self.run_plan("finish", "--item", "#1 Ship it (agent).")
+        self.assertEqual(out["mentions"], ["other.md"])
 
     def test_claim_commits_plan_file_and_moves_item(self):
         (self.root / "plans").mkdir()
@@ -235,7 +284,7 @@ class TestCommands(unittest.TestCase):
         code, out = self.run_plan("--no-commit", "add", "--section", "Later", "--what", "Quiet")
         self.assertEqual(code, 0)
         self.assertFalse(out["committed"])
-        self.assertIn("- Quiet.", (self.root / "PLAN.md").read_text())
+        self.assertIn("- #1 Quiet.", (self.root / "PLAN.md").read_text())
         self.assertEqual(self.subject(), "start")
 
 

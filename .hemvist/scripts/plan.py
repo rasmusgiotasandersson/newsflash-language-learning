@@ -9,9 +9,11 @@
     uv run .hemvist/scripts/plan.py claim --item ITEM --file plans/NAME.md   move the item to Now, link its plan file, commit both
     uv run .hemvist/scripts/plan.py link --item ITEM --file plans/NAME.md   add the plan link to the item's line, in the file only
     uv run .hemvist/scripts/plan.py page --file plans/NAME.md [--item ITEM] [--edited]   commit an item's plan page (and its link, with --item)
+    uv run .hemvist/scripts/plan.py number                                  give every item without a number the next one and rename its plan file N-name.md (changes files, does not commit)
     uv run .hemvist/scripts/plan.py finish --item ITEM [--how done|dropped]  move the item's line to the top of DONE.md; the JSON lists `mentions`, the files that name the item, to read again
     uv run .hemvist/scripts/plan.py finished [--limit N]                    what left the plan, newest first, as JSON
 
+An item's line starts with its number, "#42", assigned by add (one more than the highest in PLAN.md, DONE.md and plans/, never reused); refer to it as [#42](plans/42-name.md).
 An ITEM is the item's text as PLAN.md has it (its plan link may be left out). Every change is committed at once, on its own:
 it is applied to the committed files too and committed through an index of its own, so another session's uncommitted
 edits to them, and anything staged, stay as they were. The commit hook still runs. Output is one line of JSON;
@@ -49,6 +51,19 @@ class PlanError(Exception):
 
 
 # ── Item identity ────────────────────────────────────────────────────────────────────────────────────────────────
+ID = re.compile(r"^#(\d+)\s+")
+
+
+def item_id(text):
+    """An item's number: the "#N" its line starts with, or None."""
+    m = ID.match(text.strip())
+    return int(m.group(1)) if m else None
+
+
+def without_id(text):
+    return ID.sub("", text.strip(), count=1)
+
+
 def plan_link(item):
     m = PLAN_LINK.search(item)
     return m.group(1) if m else None
@@ -64,14 +79,17 @@ def item_key(text):
 
 
 def _words(text):
-    head = re.split(r"\s+→\s+", without_plan_link(text))[0].lower()
+    head = re.split(r"\s+→\s+", without_id(without_plan_link(text)))[0].lower()
     return set(re.findall(r"[^\W_]+", head))
 
 
 def alike(a, b):
-    """The same item, reworded a little: the same text, or mostly the same words in what it is (overlap of 0.6 or more)."""
+    """The same item, reworded a little: the same number, the same text, or mostly the same words in what it is (overlap of 0.6 or more)."""
     if item_key(a) == item_key(b):
         return True
+    ia, ib = item_id(a), item_id(b)
+    if ia is not None and ib is not None:
+        return ia == ib       # two numbered lines are the same item exactly when the number is
     x, y = _words(a), _words(b)
     if not x or not y:
         return False
@@ -81,6 +99,8 @@ def alike(a, b):
 def reword(line, what, who=None):
     """An item's line with what it is, and who holds it, replaced: a note after the holder ("Rasmus; the agent brings the
     options") and the links after "→" stay as they were. who None keeps the holder."""
+    ident = item_id(line)
+    line = without_id(line)
     m = re.search(r"\s+→\s+", line)
     main, rest = (line[: m.start()], line[m.start():]) if m else (line, "")
     p = re.match(r"^(.*?)\s*\(([^()]*)\)\.?$", main)
@@ -92,7 +112,10 @@ def reword(line, what, who=None):
         else:
             paren = who.strip()
     what = re.sub(r"[.:]$", "", re.sub(r"\s+", " ", what).strip())
-    return (f"{what} ({paren})." if paren else f"{what}.") + rest
+    if item_id(what) is not None:
+        ident, what = item_id(what), without_id(what)
+    mark = f"#{ident} " if ident is not None else ""
+    return mark + (f"{what} ({paren})." if paren else f"{what}.") + rest
 
 
 def what_of(item):
@@ -372,24 +395,90 @@ def finished(root, limit=40):
     return sorted(from_done + older, key=lambda f: -f["when"])[:limit]
 
 
+def next_id(root):
+    """The next free item number: one more than the highest in PLAN.md, DONE.md and the names of plans/ files."""
+    root = Path(root)
+    seen = [0]
+    for f in ("PLAN.md", "DONE.md"):
+        p = root / f
+        if p.exists():
+            for l in split(p.read_text(encoding="utf-8")):
+                m = re.match(r"^(?:[-*+]|\d+[.)])\s+(?:\*\*\d{4}-\d{2}-\d{2}\*\*\s+·\s+(?:Done|Dropped)\s+·\s+)?#(\d+)\s", l, re.I)
+                if m:
+                    seen.append(int(m.group(1)))
+    if (root / "plans").is_dir():
+        seen += [int(m.group(1)) for f in (root / "plans").glob("*.md") if (m := re.match(r"^(\d+)-", f.name))]
+    return max(seen) + 1
+
+
+def number(root):
+    """Gives every item without a number the next one, the finished ones first (the oldest first), then the plan's, in
+    its order; renames the plan file each links to N-<name>.md with links.py so every link follows. Changes files only."""
+    root = Path(root)
+    n = first = next_id(root)
+    done_p, plan_p = root / "DONE.md", root / "PLAN.md"
+    renames = []
+
+    def stamp(line, marker_end, ident):
+        """Puts #ident after the first marker_end characters of the line, and queues the plan file's rename."""
+        body = line[marker_end:]
+        link = plan_link(body)
+        if link:
+            name = Path(link).name
+            if not re.match(r"^\d+-", name):
+                renames.append((link, f"plans/{ident}-{name}"))
+        return line[:marker_end] + f"#{ident} " + body
+
+    if done_p.exists():
+        lines = split(done_p.read_text(encoding="utf-8"))
+        idx = [i for i, l in enumerate(lines) if ENTRY.match(l)]
+        for i in reversed(idx):   # the bottom of DONE.md is the oldest
+            m = ENTRY.match(lines[i])
+            if item_id(m.group(5)) is None:
+                lines[i] = stamp(lines[i], m.start(5), n)
+                n += 1
+        done_p.write_text("\n".join(lines), encoding="utf-8")
+    if plan_p.exists():
+        lines = split(plan_p.read_text(encoding="utf-8"))
+        for i, l in enumerate(lines):
+            m = ITEM.match(l)
+            if m and item_id(m.group(1)) is None and not re.match(r"^\s", l):
+                lines[i] = stamp(l, m.start(1), n)
+                n += 1
+        plan_p.write_text("\n".join(lines), encoding="utf-8")
+    for old, new in renames:
+        if (root / old).exists():
+            r = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "links.py"), old, new, "--root", str(root)],
+                               capture_output=True, text=True)
+            if r.returncode:
+                raise PlanError(f"could not rename {old}: {r.stderr.strip() or r.stdout.strip()}")
+        # a link to a file that is not there is renamed in the text only
+    return {"numbered": n - first, "renamed": [new for _, new in renames]}
+
+
 def mentions(root, item, own=None):
     """Markdown files that name an item, by its plan file or by its short title (the text before the first colon or full
     stop, at least two words), so what they say about it can be read again when it finishes. Not PLAN.md, DONE.md,
     DECISIONS.md, transcripts or the item's own plan file."""
     root = Path(root)
-    key = item_key(item)
+    key = without_id(item_key(item))
+    ident = item_id(item)
     own = own or (PLAN_LINK.search(item).group(1) if PLAN_LINK.search(item) else None)
     title = re.split(r"[:.]\s", re.sub(r"[`*]", "", re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", re.split(r"\s+→\s+", key)[0])))[0].strip().lower()
     needles = [title] if len(title.split()) >= 2 else []
     if own:
         needles.append(Path(own).name.lower())
+    pattern = re.compile(rf"(?<![\w#])#{ident}(?!\d)") if ident is not None else None
     r = _git(root, "ls-files", "--", "*.md")
     out = []
     for f in r.stdout.split("\n") if not r.returncode else []:
         if not f or f in ("PLAN.md", "DONE.md", "DECISIONS.md") or f == own or f.startswith(("transcripts/", ".hemvist/", "scratch/")):
             continue
         p = root / f
-        if p.exists() and any(n in p.read_text(encoding="utf-8", errors="replace").lower() for n in needles):
+        if not p.exists():
+            continue
+        body = p.read_text(encoding="utf-8", errors="replace")
+        if any(n in body.lower() for n in needles) or (pattern and pattern.search(body)):
             out.append(f)
     return sorted(out)
 
@@ -513,6 +602,8 @@ def run(args):
         who = (args.who or "").strip()
         if not what:
             raise PlanError("empty")
+        if item_id(what) is None:
+            what = f"#{next_id(root)} {what}"
         line = f"{what} ({who})." if who else f"{what}."
         return change(root, {"PLAN.md": lambda t: add_item(t, to, line)}, f'PLAN.md: add "{what_of(line)}" to {to}', commit=c)
     if args.cmd == "move":
@@ -542,6 +633,8 @@ def run(args):
                 p.write_text(nxt, encoding="utf-8")
                 return {"linked": True}
         return {"linked": False}
+    if args.cmd == "number":
+        return number(root)
     if args.cmd == "claim":
         return claim(root, args.item, args.file, commit=c)
     if args.cmd == "page":
@@ -580,6 +673,7 @@ def main(argv=None):
     pg.add_argument("--file", required=True)
     pg.add_argument("--item")
     pg.add_argument("--edited", action="store_true")
+    sub.add_parser("number")
     cl = sub.add_parser("claim")
     cl.add_argument("--item", required=True)
     cl.add_argument("--file", required=True)
