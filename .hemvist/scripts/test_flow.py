@@ -4,6 +4,7 @@ guards. It needs git and uv, takes about a minute, and runs only in the upstream
 
 Run with: uv run .hemvist/scripts/test_flow.py        (commit your changes first: the test clones what is committed)
 """
+import json
 import os
 import shutil
 import subprocess
@@ -95,6 +96,25 @@ class TestTemplateFlow(unittest.TestCase):
         self.assertEqual(git("tag", cwd=proj).strip(), "")                      # upstream tags never land in refs/tags
         self.assertIn("refs/upstream-tags/v9", git("for-each-ref", "refs/upstream-tags", cwd=proj))
         self.assertIn("Already at", run("uv", "run", ".hemvist/update.py", "v9", cwd=proj).stdout)
+
+        # the machine-readable side: status says what an update would bring and what holds it back; auto takes it only when safe
+        (up / ".hemvist" / "commands" / "consistency.md").write_text((up / ".hemvist" / "commands" / "consistency.md").read_text() + "a second upstream line\n")
+        git("add", "-A", cwd=up); git("commit", "-q", "-m", "second upstream edit", cwd=up); git("push", "-q", "origin", "master", cwd=up)
+        st = json.loads(run("uv", "run", ".hemvist/update.py", "--status", cwd=proj).stdout)
+        self.assertEqual((st["state"], st["held"]), ("behind", None))
+        self.assertEqual([c["subject"] for c in st["commits"]], ["second upstream edit"])
+        self.assertIn("a second upstream line", st["diff"])
+        held = json.loads(run("uv", "run", ".hemvist/update.py", "--auto", cwd=proj).stdout)
+        self.assertEqual(held["state"], "held")                                           # the project has just had a commit
+        self.assertIn("last ten minutes", held["reason"])
+        self.assertEqual(json.loads(run("uv", "run", ".hemvist/update.py", "--auto", "--quiet=0", "--busy=a conversation is working", cwd=proj).stdout)["reason"], "a conversation is working")
+        agents.write_text(agents.read_text() + "uncommitted\n")
+        self.assertIn("not yet committed", json.loads(run("uv", "run", ".hemvist/update.py", "--auto", "--quiet=0", cwd=proj).stdout)["reason"])
+        git("checkout", "--", str(agents), cwd=proj)
+        taken = json.loads(run("uv", "run", ".hemvist/update.py", "--auto", "--quiet=0", cwd=proj).stdout)
+        self.assertEqual(taken["state"], "updated")
+        self.assertIn("a second upstream line", (proj / ".hemvist" / "commands" / "consistency.md").read_text())
+        self.assertEqual(json.loads(run("uv", "run", ".hemvist/update.py", "--auto", "--quiet=0", cwd=proj).stdout)["state"], "current")
 
         # contribute: only the .hemvist/ commit goes up, with its message, as a branch
         r = run("uv", "run", ".hemvist/contribute.py", cwd=proj)
