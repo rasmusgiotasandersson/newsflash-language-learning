@@ -9,8 +9,10 @@
     uv run .hemvist/scripts/module.py status                         is any module behind, or revoked
 
 A module lives in the project at modules/<name>/ and its pin (url and commit) in modules.toml at the project root, in git-config
-format, so a module is the project's own files: a commit of the project's, never a change to .hemvist/. The repository's root holds
-module.toml (name, description, requires_contract, capabilities) and the module's files. Nothing is installed or updated without a
+format, so a module is the project's own files: a commit of the project's, never a change to .hemvist/. A module repository holds
+one module at its root, or several, thematically grouped, each in a folder named after its module: NAME/module.toml (name,
+description, requires_contract, capabilities) and the module's files. Installing one takes only its folder, and an update is
+offered only when its folder changed. Nothing is installed or updated without a
 review first: the answer lists what the module declares and contains (and, for an update, what changed) and the person says yes by
 applying that commit. Nothing updates on its own. A module is refused when its files go beyond the capabilities it declares, it
 contains a link or submodule, or .hemvist/modules-revoked.toml revokes it. Answers are one JSON object on the last line. Standard
@@ -97,24 +99,32 @@ class Fetched:
                 die(f"No such version in the module: {ref}")
         return r.stdout.strip()
 
-    def files(self, commit):
-        """[(mode, path, size)] of every file at the commit."""
-        raw = git("-C", self.dir, "ls-tree", "-r", "-z", "--long", commit)
+    def prefix(self, commit, name):
+        """Where the module is in the repository: its own folder when the repository groups several, else the root."""
+        ok = subprocess.run(["git", "-C", self.dir, "cat-file", "-e", f"{commit}:{name}/module.toml"], capture_output=True).returncode == 0
+        return f"{name}/" if ok else ""
+
+    def tree(self, commit, prefix):
+        return git("-C", self.dir, "rev-parse", f"{commit}:{prefix}" if prefix else f"{commit}^{{tree}}", check=False).strip()
+
+    def files(self, commit, prefix=""):
+        """[(mode, kind, path, size)] of every file of the module at the commit, paths relative to the module."""
+        raw = git("-C", self.dir, "ls-tree", "-r", "-z", "--long", commit, *([prefix] if prefix else []))
         res = []
         for e in raw.split("\0"):
             if not e:
                 continue
             meta, path = e.split("\t", 1)
             mode, kind, _sha, size = meta.split()
-            res.append((mode, kind, path, 0 if size == "-" else int(size)))
+            res.append((mode, kind, path[len(prefix):], 0 if size == "-" else int(size)))
         return res
 
     def show(self, commit, path):
         r = subprocess.run(["git", "-C", self.dir, "show", f"{commit}:{path}"], capture_output=True)
         return r.stdout.decode("utf-8", errors="replace") if r.returncode == 0 else None
 
-    def extract(self, commit, dest):
-        data = subprocess.run(["git", "-C", self.dir, "archive", "--format=tar", commit], capture_output=True, check=True).stdout
+    def extract(self, commit, dest, prefix=""):
+        data = subprocess.run(["git", "-C", self.dir, "archive", "--format=tar", f"{commit}:{prefix.rstrip('/')}" if prefix else commit], capture_output=True, check=True).stdout
         dest.mkdir(parents=True)
         with tarfile.open(fileobj=io.BytesIO(data)) as t:
             for m in t.getmembers():
@@ -127,7 +137,8 @@ def examine(f, commit, name, root, url):
     """What the module at this commit declares and contains, and what is wrong with it."""
     problems = []
     meta = {}
-    text = f.show(commit, "module.toml")
+    prefix = f.prefix(commit, name)
+    text = f.show(commit, prefix + "module.toml")
     if text is None:
         problems.append("it has no module.toml at its root")
     else:
@@ -144,7 +155,7 @@ def examine(f, commit, name, root, url):
     need = meta.get("requires_contract", 1)
     if not isinstance(need, int) or need > contract_number(root):
         problems.append(f"it needs contract {need}, and this project's core is at {contract_number(root)}: update the core first")
-    files = f.files(commit)
+    files = f.files(commit, prefix)
     for mode, kind, path, _size in files:
         if mode == "120000" or kind == "commit":
             problems.append(f"{path} is a link or submodule")
@@ -153,7 +164,7 @@ def examine(f, commit, name, root, url):
     why = revoked(root, url, commit)
     if why:
         problems.append(f"revoked: {why}")
-    return {"description": meta.get("description", ""), "capabilities": caps, "requires_contract": need,
+    return {"folder": prefix.rstrip("/") or None, "description": meta.get("description", ""), "capabilities": caps, "requires_contract": need,
             "files": [p for _m, _k, p, _s in files], "problems": problems}
 
 
@@ -161,14 +172,14 @@ def short(c):
     return c[:7]
 
 
-def install(root, name, url, commit, f, message):
+def install(root, name, url, commit, f, message, prefix=""):
     dest = root / "modules" / name
     if dest.exists():
         git("rm", "-r", "-q", "--", f"modules/{name}", cwd=root, check=False)
         if dest.exists():
             import shutil
             shutil.rmtree(dest)
-    f.extract(commit, dest)
+    f.extract(commit, dest, prefix)
     git("config", "-f", str(root / PIN_FILE), f"module.{name}.url", url, cwd=root)
     git("config", "-f", str(root / PIN_FILE), f"module.{name}.commit", commit, cwd=root)
     git("add", "-A", "--", f"modules/{name}", PIN_FILE, cwd=root)
@@ -199,7 +210,7 @@ def cmd_add(a, root):
     if info["problems"]:
         die("Not installed: " + "; ".join(info["problems"]))
     clean(root)
-    install(root, a.name, url, commit, f, f"Add module {a.name} at {short(commit)}\n\nFrom {url}.")
+    install(root, a.name, url, commit, f, prefix=f.prefix(commit, a.name), message=f"Add module {a.name} at {short(commit)}\n\nFrom {url}.")
     out({"state": "installed", "name": a.name, "commit": commit})
 
 
@@ -210,12 +221,14 @@ def cmd_update(a, root):
     f = Fetched(p["url"], a.ref)
     commit = f.commit()
     info = examine(f, commit, a.name, root, p["url"])
-    if commit == p["commit"]:
+    prefix = f.prefix(commit, a.name)
+    if commit == p["commit"] or f.tree(commit, prefix) == f.tree(p["commit"], f.prefix(p["commit"], a.name)):
         out({"state": "current", "name": a.name, "commit": commit})
         return
     if not a.apply:
-        diff = subprocess.run(["git", "-C", f.dir, "diff", "--binary", p["commit"], commit], capture_output=True).stdout.decode("utf-8", errors="replace")
-        log = git("-C", f.dir, "log", "--format=%H%x09%s", f"{p['commit']}..{commit}", check=False).strip().splitlines()
+        rel = [f"--relative={prefix.rstrip('/')}"] if prefix else []
+        diff = subprocess.run(["git", "-C", f.dir, "diff", "--binary", *rel, p["commit"], commit, "--", prefix or "."], capture_output=True).stdout.decode("utf-8", errors="replace")
+        log = git("-C", f.dir, "log", "--format=%H%x09%s", f"{p['commit']}..{commit}", "--", prefix or ".", check=False).strip().splitlines()
         out({"state": "review", "name": a.name, "url": p["url"], "from": p["commit"], "commit": commit,
              "commits": [{"sha": x.split("\t")[0], "subject": x.split("\t", 1)[1]} for x in log],
              "diff": diff[:MAX_DIFF], "truncated": len(diff) > MAX_DIFF, **info})
@@ -225,7 +238,7 @@ def cmd_update(a, root):
     if info["problems"]:
         die("Not updated: " + "; ".join(info["problems"]))
     clean(root)
-    install(root, a.name, p["url"], commit, f, f"Update module {a.name} to {short(commit)} (from {short(p['commit'])})")
+    install(root, a.name, p["url"], commit, f, f"Update module {a.name} to {short(commit)} (from {short(p['commit'])})", prefix)
     out({"state": "updated", "name": a.name, "commit": commit})
 
 
@@ -250,8 +263,9 @@ def cmd_status(a, root):
     for n, p in sorted(pins(root).items()):
         try:
             f = Fetched(p["url"])
-            latest, state = f.commit(), None
-            state = "current" if latest == p["commit"] else "behind"
+            latest = f.commit()
+            same = f.tree(latest, f.prefix(latest, n)) == f.tree(p["commit"], f.prefix(p["commit"], n))
+            state = "current" if same else "behind"
         except SystemExit:
             latest, state = None, "unknown"
         res.append({"name": n, "url": p["url"], "commit": p["commit"], "latest": latest, "state": state, "revoked": revoked(root, p["url"], p["commit"])})

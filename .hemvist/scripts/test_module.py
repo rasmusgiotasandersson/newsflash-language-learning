@@ -108,6 +108,31 @@ class TestModule(unittest.TestCase):
         review = self.run_module("add", "demo", str(self.mod))
         self.assertTrue(any("revoked" in p for p in review["problems"]))
 
+    def test_one_repository_can_group_several_modules(self):
+        group = self.mod.parent / "group"
+        init(group)
+        for n in ("alpha", "beta"):
+            (group / n).mkdir()
+            (group / n / "module.toml").write_text(MODULE_TOML.replace('"demo"', f'"{n}"').replace(', "scripts"', ""))
+            (group / n / f"{n}.md").write_text(f"# {n}\n")
+        c1 = commit(group, "two modules")
+        review = self.run_module("add", "alpha", str(group))
+        self.assertEqual((review["folder"], review["files"], review["problems"]), ("alpha", ["alpha.md", "module.toml"], []))
+        self.run_module("add", "alpha", str(group), "--apply", c1)
+        self.assertTrue((self.proj / "modules" / "alpha" / "alpha.md").is_file())
+        self.assertFalse((self.proj / "modules" / "beta").exists())
+        (group / "beta" / "beta.md").write_text("# beta, changed\n")
+        commit(group, "beta only")
+        self.assertEqual(self.run_module("update", "alpha")["state"], "current")
+        self.assertEqual(self.run_module("status")["modules"][0]["state"], "current")
+        (group / "alpha" / "alpha.md").write_text("# alpha, changed\n")
+        c3 = commit(group, "alpha")
+        review = self.run_module("update", "alpha")
+        self.assertIn("+# alpha, changed", review["diff"])
+        self.assertNotIn("beta", review["diff"])
+        self.run_module("update", "alpha", "--apply", c3)
+        self.assertIn("changed", (self.proj / "modules" / "alpha" / "alpha.md").read_text())
+
     def test_remove_takes_the_files_and_the_pin(self):
         self.run_module("add", "demo", str(self.mod), "--apply", self.c1)
         self.assertEqual(self.run_module("remove", "demo")["state"], "removed")
