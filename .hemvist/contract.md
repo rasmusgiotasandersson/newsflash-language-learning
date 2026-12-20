@@ -50,7 +50,7 @@ Always `uv run .hemvist/scripts/<script> ...` from anywhere with `--root <projec
 
 ## Module hook points (specified here; not built yet)
 
-Not part of contract number 1: the commands above are what exists now. A module's repository root holds a `module.toml` that names what it contributes (today `name`, `description`, `requires_contract` and `capabilities`, which `module.py` checks), and the core will find each module by that file instead of by name:
+Not part of contract number 1: the commands above are what exists now. A module's folder (its repository's root, or a folder named after it in a repository that holds several) holds a `module.toml` that names what it contributes (today `name`, `description`, `requires_contract` and `capabilities`, which `module.py` checks), and the core will find each module by that file instead of by name:
 
 - `requires_contract`: the lowest contract number it works with.
 - `rules`: a markdown file whose text joins the agent's instructions (in the generated block of the root `AGENTS.md`).
