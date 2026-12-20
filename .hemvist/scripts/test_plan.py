@@ -269,6 +269,24 @@ class TestCommands(unittest.TestCase):
         self.assertEqual((code, out["committed"]), (0, True))   # nothing new: no further commit
         self.assertEqual(self.subject(), "Plan page edited: Someday")
 
+    def test_page_leaves_an_item_that_already_has_another_page(self):
+        (self.root / "plans").mkdir()
+        (self.root / "plans" / "second.md").write_text("The plan.\n")
+        self.run_plan("claim", "--item", "Second (Rasmus).", "--file", "plans/second.md")
+        before = self.subject()
+        (self.root / "plans" / "stray.md").write_text("# A second page\n")
+        code, out = self.run_plan("page", "--item", "Second (Rasmus).", "--file", "plans/stray.md")
+        self.assertEqual((code, out["committed"], out["page"]), (0, False, "plans/second.md"))
+        self.assertEqual(self.subject(), before)
+
+    def test_add_with_a_file_claims_in_one_commit(self):
+        (self.root / "plans").mkdir()
+        (self.root / "plans" / "new.md").write_text("The plan.\n")
+        code, out = self.run_plan("add", "--section", "Now", "--what", "New thing", "--who", "agent", "--file", "plans/new.md")
+        self.assertEqual((code, out["committed"]), (0, True))
+        self.assertEqual(sorted(sh("git", "show", "--name-only", "--format=", "HEAD", cwd=self.root).stdout.split()), ["PLAN.md", "plans/new.md"])
+        self.assertIn("New thing (agent). → [plan](plans/new.md)", sh("git", "show", "HEAD:PLAN.md", cwd=self.root).stdout)
+
     def test_link_writes_the_file_only(self):
         code, out = self.run_plan("link", "--item", "Someday.", "--file", "plans/someday.md")
         self.assertEqual((code, out["linked"]), (0, True))

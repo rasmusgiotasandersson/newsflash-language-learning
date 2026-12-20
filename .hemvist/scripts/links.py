@@ -138,7 +138,7 @@ def mentions(root: Path, rel: str) -> list[str]:
         return []                                        # its role already says so
     # The live instruction files: what agents read, not scripts, tests or the skeleton's copies for new projects.
     sources = [root / n for n in ("AGENTS.md", "CLAUDE.md", "PROJECT.md", ".hemvist/AGENTS.md") if (root / n).is_file()]
-    for d in (".claude", ".cursor", ".github", ".hemvist/commands", ".hemvist/modules"):
+    for d in (".claude", ".cursor", ".github", ".hemvist/commands", "modules"):
         for dp, dns, fns in os.walk(root / d):
             dns[:] = [x for x in dns if x not in SKIP]
             sources += [Path(dp, f) for f in fns if f.lower().endswith((".md", ".mdc", ".json", ".yml", ".yaml"))]

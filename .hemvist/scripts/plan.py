@@ -567,6 +567,10 @@ def page(root, file, item=None, edited=False, commit=True):
     path = Path(root) / file
     if not path.exists():
         raise PlanError(f"{file} does not exist.")
+    if item and (root_plan := Path(root) / "PLAN.md").exists():
+        have = next((plan_link(x) for sec in parse_plan(root_plan.read_text(encoding="utf-8")) for x in sec["items"] if item_key(x) == item_key(item)), None)
+        if have and have != file and (Path(root) / have).exists():
+            return {"committed": False, "reason": f"the item already has a page: {have}", "page": have}
     if item:
         what = re.sub(r"[.:]$", "", what_of(without_plan_link(item)))
     else:
@@ -605,6 +609,11 @@ def run(args):
         if item_id(what) is None:
             what = f"#{next_id(root)} {what}"
         line = f"{what} ({who})." if who else f"{what}."
+        if args.file:   # claimed in the same step: the item is added already linked to its page, in one commit
+            if not (root / args.file).exists():
+                raise PlanError(f"{args.file} does not exist yet; write the item's plan there first.")
+            return change(root, {"PLAN.md": lambda t: with_link(add_item(t, to, line), line, args.file), args.file: lambda t: t},
+                          f"Claim: {re.sub(r'[.:]$', '', what_of(line))}", whole=[args.file], commit=c)
         return change(root, {"PLAN.md": lambda t: add_item(t, to, line)}, f'PLAN.md: add "{what_of(line)}" to {to}', commit=c)
     if args.cmd == "move":
         to = section_arg(args.to)
@@ -655,6 +664,7 @@ def main(argv=None):
     a.add_argument("--section", required=True)
     a.add_argument("--what", required=True)
     a.add_argument("--who")
+    a.add_argument("--file", help="the item's plan page, written first: the item is added already linked to it, in one commit")
     m = sub.add_parser("move")
     m.add_argument("--item", required=True)
     m.add_argument("--to", required=True)

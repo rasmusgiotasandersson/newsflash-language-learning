@@ -43,7 +43,7 @@ def main_branch(root):
 
 def quick_tests(root):
     """The core's quick tests, the same ones the commit hook runs, plus any the person adds with --test."""
-    found = sorted((root / ".hemvist" / "scripts").glob("test_*.py")) + sorted((root / ".hemvist" / "modules").glob("*/test_*.py"))
+    found = sorted((root / ".hemvist" / "scripts").glob("test_*.py")) + sorted((root / "modules").glob("*/test_*.py"))
     return [str(p.relative_to(root)) for p in found if p.name != "test_flow.py"]
 
 

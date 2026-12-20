@@ -1,0 +1,5 @@
+# Modules withdrawn after publication: a module (its repository, optionally one commit) that `module.py` refuses to install or update, and that `status` flags where it is installed.
+# [[revoked]]
+# url = "https://github.com/someone/hemvist-module-example"
+# commit = "abc1234"    # optional: a commit prefix; leave out to revoke every version
+# reason = "what was wrong"
