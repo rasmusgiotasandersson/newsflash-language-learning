@@ -3,7 +3,6 @@
 ## Now
 
 - Test the app privately on an Android phone, over a cable: Rasmus [plan](plans/android-phone.md)
-- #1 The glossary holds only the words the reader looks up: Rasmus decides four open points (Rasmus). → [plan](plans/glossary-holds-only-the-words-the-reader-looks-up.md)
 
 ## Next
 
