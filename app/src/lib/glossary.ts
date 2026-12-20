@@ -1,10 +1,11 @@
 /**
- * The glossary: every word and expression of every article read becomes an item, one glossary per
- * language being learned. Names and numbers are kept but left out of practice. Each form a word is met in
- * (a tense, a case, a plural) is listed under the word and gets a practice card of its own, which waits
- * until the word itself has been practised.
+ * The glossary: every word and expression the reader looks up while reading (a click, a tap, or a hover that
+ * stays) becomes an item, one glossary per language being learned. Words only met in an article are not
+ * added. Names and numbers are kept but left out of practice. Each form a word is looked up in (a tense, a
+ * case, a plural) is listed under the word and gets a practice card of its own, which waits until the word
+ * itself has been practised.
  */
-import { db, getSettings, MAX_CONTEXTS, type Article, type Context, type Form, type Item, type ItemStatus } from './db';
+import { db, MAX_CONTEXTS, type Article, type Context, type Form, type Item, type ItemStatus } from './db';
 import { contextOf, formOf, renderingOf, type ParaAnalysis } from './markup';
 
 export const itemKey = (lang: string, lemma: string) => `${lang}|${lemma.trim().toLowerCase()}`;
@@ -56,7 +57,7 @@ export const opensForms = (base: Item | undefined) => !!base && (!!base.card || 
  * The practice card of form `text` of `base`, created if there is none, with `context` added when it is
  * from an article the card has no sentence from yet.
  */
-async function formCard(base: Item, text: string, threshold: number | undefined, now: number, context?: Context): Promise<Item | null> {
+async function formCard(base: Item, text: string, now: number, context?: Context): Promise<Item | null> {
   if (!text || isLemma(text, base.lemma)) return null;
   const key = formKey(base.key, text);
   const card: Item = (await db.items.get(key)) ?? {
@@ -72,7 +73,7 @@ async function formCard(base: Item, text: string, threshold: number | undefined,
     lookups: 0,
     firstSeen: now,
     lastSeen: now,
-    status: base.status === 'ignored' ? 'ignored' : initialStatus(base.pos, base.zipf, threshold),
+    status: base.status === 'ignored' ? 'ignored' : initialStatus(base.pos),
   };
   if (context && !card.contexts.some((c) => c.articleId === context.articleId)) {
     card.encounters += 1;
@@ -85,17 +86,14 @@ async function formCard(base: Item, text: string, threshold: number | undefined,
 const prepared = new Set<string>();
 
 /**
- * Gives every form already in the glossary its practice card, with the sentences of its word it was met in.
- * Forms recorded before forms had cards have none. Runs once a session per language.
+ * Cleans up forms recorded before a bare noun counted as its lemma: they are dropped, with any card they
+ * got. Runs once a session per language.
  */
 export async function ensureFormCards(lang: string, force = false) {
   if (prepared.has(lang) && !force) return;
   prepared.add(lang);
-  const threshold = (await getSettings()).placement[lang]?.threshold;
-  const now = Date.now();
   await db.transaction('rw', db.items, async () => {
     const items = await db.items.where('lang').equals(lang).toArray();
-    // Forms recorded before a bare noun counted as its lemma are dropped, with any card they got.
     for (const base of items) {
       if (base.of || !base.forms?.some((f) => isLemma(f.text, base.lemma))) continue;
       const extra = base.forms.filter((f) => isLemma(f.text, base.lemma));
@@ -103,115 +101,110 @@ export async function ensureFormCards(lang: string, force = false) {
       await db.items.put(base);
       await db.items.bulkDelete(extra.map((f) => formKey(base.key, f.text)));
     }
-    const have = new Set(items.map((i) => i.key));
-    for (const base of items) {
-      if (!practised(base)) continue;
-      for (const f of base.forms ?? []) {
-        if (have.has(formKey(base.key, f.text))) continue;
-        const card = await formCard(base, f.text, threshold, now);
-        if (!card) continue;
-        const parts = f.text.split(' … ').map((p) => p.toLocaleLowerCase());
-        card.contexts = base.contexts.filter((c) => {
-          const marked = c.sentence.slice(c.start, c.end);
-          return same(marked, f.text) || parts.every((p) => c.sentence.toLocaleLowerCase().includes(p));
-        });
-        card.encounters = Math.max(1, card.contexts.length);
-        card.firstSeen = card.lastSeen = Math.max(0, ...card.contexts.map((c) => c.at)) || base.lastSeen;
-        await db.items.put(card);
-      }
+  });
+}
+
+/** The status an item starts with when the reader looks it up: names and numbers are left out of practice. */
+export function initialStatus(pos: string): ItemStatus {
+  return IGNORED_POS.has(pos) ? 'ignored' : 'new';
+}
+
+/**
+ * The glossary item for unit `id` of a translated paragraph, with the unit's meaning, forms and sentence
+ * added: a new item when `prev` is none and `create` is set, otherwise null. `redo` marks a new translation
+ * of an article translated before: its meanings replace the earlier ones instead of only filling gaps.
+ * Also returns the unit's form, for its practice card.
+ */
+export function unitItem(
+  prev: Item | undefined,
+  article: Article,
+  para: ParaAnalysis,
+  id: number,
+  known: string,
+  opts: { redo?: boolean; create?: boolean; now?: number },
+): { item: Item; form: string; context: Context } | null {
+  const g = para.gloss[id];
+  if (!g?.lemma || (!prev && !opts.create)) return null;
+  const now = opts.now ?? Date.now();
+  const redo = !!opts.redo;
+  const key = itemKey(article.lang, g.lemma);
+  const ctx = contextOf(para.src, id);
+  const rendering = renderingOf(para.tgt, id);
+  const item: Item = prev ?? {
+    key,
+    lang: article.lang,
+    lemma: g.lemma,
+    pos: g.pos,
+    zipf: g.zipf,
+    meanings: {},
+    contexts: [],
+    encounters: 0,
+    lookups: 0,
+    firstSeen: now,
+    lastSeen: now,
+    status: initialStatus(g.pos),
+  };
+  if (!item.meanings[known] || redo) item.meanings[known] = g.meaning;
+  if (g.ipa && (!item.ipa || redo)) item.ipa = g.ipa;
+  const form = formOf(para.src, id);
+  addForm(item, form, g.formIpa, g.grammar ? { known, text: g.grammar, redo } : undefined);
+  const sameArticle = item.contexts.find((c) => c.articleId === article.id);
+  if (sameArticle) {
+    if ((!sameArticle.rendering[known] || redo) && rendering) sameArticle.rendering[known] = rendering;
+    if (redo) Object.assign(sameArticle, { sentence: ctx.sentence, start: ctx.start, end: ctx.end });
+  } else {
+    item.encounters += 1;
+    item.contexts = [
+      { articleId: article.id, sentence: ctx.sentence, start: ctx.start, end: ctx.end, rendering: { [known]: rendering }, at: now },
+      ...item.contexts,
+    ].slice(0, MAX_CONTEXTS);
+  }
+  item.lastSeen = now;
+  return { item, form, context: { articleId: article.id, sentence: ctx.sentence, start: ctx.start, end: ctx.end, rendering: { [known]: rendering }, at: now } };
+}
+
+/**
+ * Brings the items already in the glossary up to date with a newly translated paragraph: meanings in the
+ * known language, pronunciations and sentences. Words the reader has not looked up are not added.
+ */
+export async function ingestParagraph(article: Article, para: ParaAnalysis, known: string, redo = false) {
+  await db.transaction('rw', db.items, async () => {
+    for (const idText of Object.keys(para.gloss)) {
+      const id = Number(idText);
+      const g = para.gloss[id];
+      if (!g?.lemma) continue;
+      const prev = await db.items.get(itemKey(article.lang, g.lemma));
+      const made = unitItem(prev, article, para, id, known, { redo });
+      if (made) await db.items.put(made.item);
     }
   });
 }
 
-/** The status a newly met item starts with, given the reader's placement threshold. */
-export function initialStatus(pos: string, zipf: number, threshold: number | undefined): ItemStatus {
-  if (IGNORED_POS.has(pos)) return 'ignored';
-  if (threshold !== undefined && zipf >= threshold) return 'known';
-  return 'new';
-}
-
 /**
- * Adds a translated paragraph's words and expressions to the glossary. `redo` marks a new translation of an
- * article translated before: its meanings replace the earlier ones instead of only filling gaps.
+ * The reader looked up units `ids` of a paragraph: each goes into the glossary, with the form it stood in
+ * and its sentence, and its form gets a practice card. Looking up again raises its priority in practice.
  */
-export async function ingestParagraph(article: Article, para: ParaAnalysis, known: string, redo = false) {
-  const settings = await getSettings();
-  const threshold = settings.placement[article.lang]?.threshold;
+export async function lookUp(article: Article, para: ParaAnalysis, ids: number[], known: string) {
   const now = Date.now();
   await db.transaction('rw', db.items, async () => {
-    for (const [idText, g] of Object.entries(para.gloss)) {
-      const id = Number(idText);
-      if (!g.lemma) continue;
-      const key = itemKey(article.lang, g.lemma);
-      const ctx = contextOf(para.src, id);
-      const rendering = renderingOf(para.tgt, id);
-      const item: Item = (await db.items.get(key)) ?? {
-        key,
-        lang: article.lang,
-        lemma: g.lemma,
-        pos: g.pos,
-        zipf: g.zipf,
-        meanings: {},
-        contexts: [],
-        encounters: 0,
-        lookups: 0,
-        firstSeen: now,
-        lastSeen: now,
-        status: initialStatus(g.pos, g.zipf, threshold),
-      };
-      if (!item.meanings[known] || redo) item.meanings[known] = g.meaning;
-      if (g.ipa && (!item.ipa || redo)) item.ipa = g.ipa;
-      const form = formOf(para.src, id);
-      addForm(item, form, g.formIpa, g.grammar ? { known, text: g.grammar, redo } : undefined);
-      const sameArticle = item.contexts.find((c) => c.articleId === article.id);
-      if (sameArticle) {
-        if ((!sameArticle.rendering[known] || redo) && rendering) sameArticle.rendering[known] = rendering;
-        if (redo) Object.assign(sameArticle, { sentence: ctx.sentence, start: ctx.start, end: ctx.end });
-      } else {
-        item.encounters += 1;
-        item.contexts = [
-          { articleId: article.id, sentence: ctx.sentence, start: ctx.start, end: ctx.end, rendering: { [known]: rendering }, at: now },
-          ...item.contexts,
-        ].slice(0, MAX_CONTEXTS);
-      }
-      item.lastSeen = now;
-      await db.items.put(item);
-      if (practised(item)) {
-        const card = await formCard(item, form, threshold, now, {
-          articleId: article.id,
-          sentence: ctx.sentence,
-          start: ctx.start,
-          end: ctx.end,
-          rendering: { [known]: rendering },
-          at: now,
-        });
+    const seen = new Set<string>();
+    for (const id of ids) {
+      const lemma = para.gloss[id]?.lemma;
+      if (!lemma || seen.has(lemma)) continue;
+      seen.add(lemma);
+      const made = unitItem(await db.items.get(itemKey(article.lang, lemma)), article, para, id, known, { create: true, now });
+      if (!made) continue;
+      made.item.lookups += 1;
+      await db.items.put(made.item);
+      if (practised(made.item)) {
+        const card = await formCard(made.item, made.form, now, made.context);
         if (card) await db.items.put(card);
       }
     }
   });
 }
 
-/** Records that the reader tapped an item while reading, which raises its priority in practice. */
-export async function recordLookup(key: string) {
-  await db.items
-    .where('key')
-    .equals(key)
-    .modify((i) => {
-      i.lookups += 1;
-    });
-}
-
 export async function setStatus(key: string, status: ItemStatus) {
   await db.items.update(key, { status });
 }
 
-/** Re-sorts items never practised into known or new after the placement threshold changes. */
-export async function applyThreshold(lang: string, threshold: number) {
-  await db.items
-    .where('lang')
-    .equals(lang)
-    .modify((i) => {
-      if (i.card || i.status === 'ignored' || i.status === 'learning') return;
-      i.status = i.zipf >= threshold ? 'known' : 'new';
-    });
-}

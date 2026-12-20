@@ -5,7 +5,7 @@
  * while reading. A form's card (a tense, a case) is new only once its word has been practised or is known.
  */
 import { createEmptyCard, fsrs, generatorParameters, Rating, type Card, type Grade } from 'ts-fsrs';
-import { db, getSettings, updateSettings, type Item } from './db';
+import { db, getSettings, type Item } from './db';
 import { ensureFormCards, opensForms } from './glossary';
 
 export type Answer = 'again' | 'hard' | 'good';
@@ -83,8 +83,6 @@ export async function nextCard(lang: string, skipKey?: string, now = Date.now())
 
 /**
  * Records an answer. On a card's first showing, "got it" counts as Easy: the reader already knew it.
- * First answers also nudge the placement threshold: knowing a new word lowers it slightly, missing
- * one just below it raises it.
  */
 export async function answer(item: Item, ans: Answer, now = new Date()) {
   const first = !item.card;
@@ -98,15 +96,4 @@ export async function answer(item: Item, ans: Answer, now = new Date()) {
     introducedAt: item.introducedAt ?? now.getTime(),
   });
   await db.reviews.add({ key: item.key, lang: item.lang, answer: ans, at: now.getTime() });
-  // A form's card shares its word's frequency, so it says nothing new about the reader's level.
-  if (first && !item.of) {
-    await updateSettings((s) => {
-      const p = s.placement[item.lang];
-      if (!p) return {};
-      const delta = ans === 'good' ? -0.02 : ans === 'again' && item.zipf >= p.threshold - 0.5 ? 0.05 : 0;
-      if (!delta) return {};
-      const threshold = Math.min(7.5, Math.max(1.5, p.threshold + delta));
-      return { placement: { ...s.placement, [item.lang]: { ...p, threshold } } };
-    });
-  }
 }

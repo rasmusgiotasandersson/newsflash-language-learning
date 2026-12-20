@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addForm, initialStatus } from './glossary';
-import type { Item } from './db';
+import { addForm, initialStatus, unitItem } from './glossary';
+import { unlookedKeys, type Item } from './db';
 import { contextOf, formOf, numbered, parseGlossLine, parseResponse, renderingOf, srcText, tokenize } from './markup';
 import { parseWords, Staircase, TRIALS } from './placement';
 import { sentences } from './speech';
@@ -259,11 +259,11 @@ describe('carryOver', () => {
 });
 
 describe('initialStatus', () => {
-  it('leaves names out and applies the threshold', () => {
-    expect(initialStatus('name', 6, 5)).toBe('ignored');
-    expect(initialStatus('det', 6.9, 5)).toBe('known');
-    expect(initialStatus('noun', 4.1, 5)).toBe('new');
-    expect(initialStatus('noun', 6.9, undefined)).toBe('new');
+  it('leaves names and numbers out of practice, and starts every other looked-up word as new', () => {
+    expect(initialStatus('name')).toBe('ignored');
+    expect(initialStatus('num')).toBe('ignored');
+    expect(initialStatus('noun')).toBe('new');
+    expect(initialStatus('det')).toBe('new');
   });
 });
 
@@ -298,5 +298,54 @@ describe('placement', () => {
     expect(s.history).toHaveLength(TRIALS);
     expect(s.estimate()).toBeGreaterThan(4);
     expect(s.estimate()).toBeLessThan(5.5);
+  });
+});
+
+describe('the glossary holds only looked-up words', () => {
+  const tokens = new Map([[3, tokenize(TEXT, 'de')]]);
+  const para = parseResponse(RESPONSE, tokens).get(3)!;
+  const article = { id: 'a1', lang: 'de' } as Article;
+  const now = 1_000_000;
+
+  it('adds nothing for a word that was only met in a translation', () => {
+    expect(unitItem(undefined, article, para, 6, 'en', {})).toBeNull();
+  });
+
+  it('adds the looked-up word with its sentence, and nothing else', () => {
+    const made = unitItem(undefined, article, para, 6, 'en', { create: true, now })!;
+    expect(made.item.lemma).toBe('der Spitzenkandidat');
+    expect(made.item.status).toBe('new');
+    expect(made.item.meanings.en).toBe('lead candidate, top candidate');
+    expect(made.item.contexts).toHaveLength(1);
+    expect(made.item.encounters).toBe(1);
+  });
+
+  it('updates a word already in the glossary without counting its article twice', () => {
+    const first = unitItem(undefined, article, para, 6, 'en', { create: true, now })!.item;
+    const again = unitItem(first, article, para, 6, 'en', {})!.item;
+    expect(again.encounters).toBe(1);
+    expect(again.contexts).toHaveLength(1);
+  });
+
+  it('leaves names out of practice', () => {
+    expect(unitItem(undefined, article, para, 3, 'en', { create: true, now })!.item.status).toBe('ignored');
+  });
+});
+
+describe('unlookedKeys', () => {
+  const item = (key: string, over: Partial<Item> = {}): Item => ({
+    key, lang: 'de', lemma: key, pos: 'noun', zipf: 4, meanings: {}, contexts: [], encounters: 1, lookups: 0, firstSeen: 0, lastSeen: 0, status: 'new', ...over,
+  });
+  it('drops words never looked up or practised, and form cards that were never practised', () => {
+    const items = [
+      item('a'),
+      item('b', { lookups: 2 }),
+      item('c', { status: 'learning' }),
+      item('d', { status: 'known' }),
+      item('b|x', { of: 'b' }),
+      item('b|y', { of: 'b', card: {} as Item['card'] }),
+      item('a|z', { of: 'a', card: {} as Item['card'] }),
+    ];
+    expect(unlookedKeys(items).sort()).toEqual(['a', 'a|z', 'b|x', 'd']);
   });
 });

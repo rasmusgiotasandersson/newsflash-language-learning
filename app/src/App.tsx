@@ -75,7 +75,7 @@ export default function App() {
       </header>
       <main>
         {tab === 'read' && ready && <Reader settings={settings} />}
-        {tab === 'practice' && ready && <Practice settings={settings} onPlacement={setPlacementLang} />}
+        {tab === 'practice' && ready && <Practice settings={settings} />}
         {tab === 'glossary' && ready && <Glossary settings={settings} />}
         {tab === 'settings' && <SettingsView settings={settings} ready={ready} onPlacement={setPlacementLang} />}
       </main>

@@ -2,13 +2,13 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { db, type Item, type Settings } from '../lib/db';
 import { findForm } from '../lib/glossary';
-import { languageLabel, posLabel, t, tn } from '../i18n';
+import { posLabel, t, tn } from '../i18n';
 import { answer, nextCard, queueState, type Answer } from '../lib/scheduler';
 import { Pronunciation } from './Speak';
 
 const ANSWERS: Answer[] = ['again', 'hard', 'good'];
 
-export function Practice({ settings, onPlacement }: { settings: Settings; onPlacement: (lang: string) => void }) {
+export function Practice({ settings }: { settings: Settings }) {
   const lang = settings.activeLearning;
   const known = settings.activeKnown;
   const [card, setCard] = useState<Item | null | undefined>(undefined);
@@ -54,18 +54,8 @@ export function Practice({ settings, onPlacement }: { settings: Settings; onPlac
     return () => window.removeEventListener('keydown', onKey);
   }, [card, flipped, respond]);
 
-  const placement = settings.placement[lang];
-
   return (
     <div className="practice">
-      {!placement && (
-        <p className="notice">
-          {t('practice.placement', { language: languageLabel(lang) })}{' '}
-          <button className="link" onClick={() => onPlacement(lang)}>
-            {t('practice.takeTest')}
-          </button>
-        </p>
-      )}
       {state && (
         <p className="muted counts">
           {t('practice.counts', { due: state.due, newLeft: state.newLeft, learning: state.learning, known: state.known })}

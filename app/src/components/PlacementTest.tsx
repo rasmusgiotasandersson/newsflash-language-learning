@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { updateSettings, type Settings } from '../lib/db';
-import { applyThreshold } from '../lib/glossary';
 import { levelLabel } from '../lib/labels';
 import { languageLabel, t } from '../i18n';
 import { generateWords, Staircase, TRIALS, type PlacementWord } from '../lib/placement';
@@ -19,7 +18,6 @@ export function PlacementTest({ lang, settings, onDone }: { lang: string; settin
   const finish = async (t: number) => {
     setThreshold(t);
     await updateSettings((s) => ({ placement: { ...s.placement, [lang]: { threshold: t, testedAt: Date.now() } } }));
-    await applyThreshold(lang, t);
     setPhase('result');
   };
 

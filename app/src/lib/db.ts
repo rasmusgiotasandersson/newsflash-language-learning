@@ -167,7 +167,22 @@ class Database extends Dexie {
       if (!v.providerChosen) delete v.provider;
       await tx.table('kv').put({ key: 'settings', value: v });
     });
+    // The glossary used to hold every word of every article read. It now holds the words the reader looked up.
+    this.version(3).stores({}).upgrade(async (tx) => {
+      const items = await tx.table('items').toArray();
+      await tx.table('items').bulkDelete(unlookedKeys(items));
+    });
   }
+}
+
+/**
+ * The keys of items a glossary that holds only looked-up words does not keep: words never looked up and
+ * never practised, and form cards never practised. A word the reader marked as learning stays.
+ */
+export function unlookedKeys(items: Item[]): string[] {
+  const kept = (i: Item) => !i.of && (i.lookups > 0 || !!i.card || i.status === 'learning');
+  const bases = new Set(items.filter(kept).map((i) => i.key));
+  return items.filter((i) => (i.of ? !i.card || !bases.has(i.of) : !kept(i))).map((i) => i.key);
 }
 
 export const db = new Database();

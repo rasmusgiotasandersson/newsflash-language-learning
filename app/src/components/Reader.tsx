@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db, needsTranslation, updateSettings, type Article, type Settings } from '../lib/db';
-import { findForm, isLemma, itemKey, recordLookup, setStatus } from '../lib/glossary';
+import { findForm, isLemma, itemKey, lookUp, setStatus } from '../lib/glossary';
 import { statusLabel } from '../lib/labels';
 import { formatDate, languageLabel, posLabel, t } from '../i18n';
 import { formOf, type ParaAnalysis } from '../lib/markup';
@@ -19,6 +19,9 @@ interface Highlight {
 }
 
 const autoFetched = new Set<string>();
+
+/** How long the pointer stays on a word before hovering counts as looking it up. */
+const DWELL_MS = 600;
 
 export function Reader({ settings }: { settings: Settings }) {
   const lang = settings.activeLearning;
@@ -121,17 +124,39 @@ function ArticleView({ article, known, rate }: { article: Article; known: string
   const analysis = article.analyses[known];
   const done = analysis?.paras.filter(Boolean).length ?? 0;
 
-  useEffect(() => setHl(null), [article.id, known]);
+  const looked = useRef(new Set<string>());
+  const dwell = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const hover = (para: number, ids: number[]) => setHl((h) => (h?.pinned ? h : { para, ids, pinned: false }));
-  const leave = () => setHl((h) => (h?.pinned ? h : null));
+  useEffect(() => {
+    setHl(null);
+    looked.current.clear();
+    return () => clearTimeout(dwell.current);
+  }, [article.id, known]);
+
+  /** Adds the units to the glossary, once per stretch of text while the article is open. */
+  const look = (para: number, ids: number[]) => {
+    const key = `${para}:${ids.join()}`;
+    const p = analysis?.paras[para];
+    if (looked.current.has(key) || !p) return;
+    looked.current.add(key);
+    void lookUp(article, p, ids, known);
+  };
+
+  // Hovering counts as a lookup only once the pointer has stayed for a moment, so passing over text adds nothing.
+  const hover = (para: number, ids: number[]) => {
+    setHl((h) => (h?.pinned ? h : { para, ids, pinned: false }));
+    clearTimeout(dwell.current);
+    dwell.current = setTimeout(() => look(para, ids), DWELL_MS);
+  };
+  const leave = () => {
+    clearTimeout(dwell.current);
+    setHl((h) => (h?.pinned ? h : null));
+  };
   const pin = (para: number, ids: number[]) => {
-    setHl((h) => (h?.pinned && h.para === para && h.ids.join() === ids.join() ? null : { para, ids, pinned: true }));
-    const gloss = analysis?.paras[para]?.gloss;
-    for (const id of ids) {
-      const g = gloss?.[id];
-      if (g) void recordLookup(itemKey(article.lang, g.lemma));
-    }
+    clearTimeout(dwell.current);
+    const unpin = hl?.pinned && hl.para === para && hl.ids.join() === ids.join();
+    setHl(unpin ? null : { para, ids, pinned: true });
+    if (!unpin) look(para, ids);
   };
 
   return (
