@@ -5,6 +5,7 @@ A project's copy of Hemvist core is its .hemvist/ folder. Where it came from is 
 The upstream is the repository the core is taken from and improvements are sent back to. A repo without the file is
 an upstream itself: its .hemvist/ is the source.
 """
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -67,6 +68,13 @@ def ensure_remote(root):
         git("config", "--replace-all", f"remote.{REMOTE}.fetch", f"+refs/heads/*:refs/remotes/{REMOTE}/*", cwd=root)
         git("config", "--add", f"remote.{REMOTE}.fetch", f"+refs/tags/*:refs/{REMOTE}-tags/*", cwd=root)
     git("fetch", "-q", REMOTE, cwd=root)
+
+
+def default_branch(root):
+    """The branch the upstream's host serves by default (main, master or anything else), or None when it cannot be asked."""
+    r = subprocess.run(["git", "ls-remote", "--symref", source_get("url", root), "HEAD"], cwd=root, capture_output=True, text=True)
+    m = re.search(r"ref: refs/heads/(\S+)\s+HEAD", r.stdout) if r.returncode == 0 else None
+    return m.group(1) if m else None
 
 
 def resolve(ref, root):

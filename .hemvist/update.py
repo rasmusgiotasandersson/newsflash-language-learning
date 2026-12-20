@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Take a newer version of the core from the upstream into this project. Run from the project:
-    uv run .hemvist/update.py            (the upstream's latest master)
+    uv run .hemvist/update.py            (the latest of the upstream's default branch)
     uv run .hemvist/update.py v1.2       (a specific tag, branch or commit of the upstream)
     uv run .hemvist/update.py --auto     (take the latest only when nothing holds it back, and the project has had no commit for
                                           ten minutes; say why when it does not. --busy=WHY holds it back, --quiet=SECONDS sets the ten minutes)
@@ -23,7 +23,7 @@ import subprocess
 import sys
 import time
 
-from lib import CORE, SOURCE_FILE, die, ensure_remote, git, git_ok, core_diff, require_project, resolve, source_get, source_set
+from lib import CORE, SOURCE_FILE, default_branch, die, ensure_remote, git, git_ok, core_diff, require_project, resolve, source_get, source_set
 
 
 CHECK_REF = "refs/hemvist/check"
@@ -51,13 +51,13 @@ def hold_back(root, diff):
     return None
 
 
-def status(root, ref="master"):
+def status(root, ref=None):
     """Whether the project's core is behind its upstream, and what an update would change. Fetches the upstream by its
     address into a ref of its own, so the project needs no remote for it, and changes nothing else."""
     url, commit = source_get("url", root), source_get("commit", root)
     if not url or not commit:
         return {"state": "unknown", "reason": f"{SOURCE_FILE} is missing its url or commit"}
-    f = subprocess.run(["git", "fetch", "-q", "--no-tags", "--no-write-fetch-head", url, f"+refs/heads/{ref}:{CHECK_REF}"], cwd=root, capture_output=True, text=True)
+    f = subprocess.run(["git", "fetch", "-q", "--no-tags", "--no-write-fetch-head", url, f"+refs/heads/{ref}:{CHECK_REF}" if ref else f"+HEAD:{CHECK_REF}"], cwd=root, capture_output=True, text=True)
     if f.returncode:
         return {"state": "unknown", "reason": f"the upstream could not be reached: {(f.stderr.strip().splitlines() or [''])[0]}", "url": url, "commit": commit}
     nxt = git("rev-parse", CHECK_REF, cwd=root).strip()
@@ -124,7 +124,7 @@ def main():
     ensure_remote(root)
 
     old = source_get("commit", root)
-    wanted = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("UPSTREAM_REF", "master")
+    wanted = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("UPSTREAM_REF") or default_branch(root) or "master"
     new = resolve(wanted, root)
     if not new:
         die(f"No such version in the upstream: {wanted}")

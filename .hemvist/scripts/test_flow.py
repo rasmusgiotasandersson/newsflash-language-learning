@@ -124,6 +124,20 @@ class TestTemplateFlow(unittest.TestCase):
         self.assertIn("AGENTS: local rule", git("log", "--format=%s", f"master..{branch}", cwd=self.hub))
         self.assertIn("No new commits", run("uv", "run", ".hemvist/contribute.py", cwd=proj).stdout)
 
+        # a contribution needs no account or push access anywhere: --patch writes patch files and a description, which apply with git am
+        agents.write_text("a rule sent as a patch\n" + agents.read_text())
+        git("commit", "-q", "-am", "AGENTS: a rule sent as a patch", cwd=proj)
+        out = self.tmp / "contribution"
+        r = run("uv", "run", ".hemvist/contribute.py", "--patch", str(out), cwd=proj)
+        self.assertIn("patch file", r.stdout)
+        patches = sorted(out.glob("*.patch"))
+        self.assertEqual(len(patches), 1)
+        self.assertIn("a rule sent as a patch", (out / "DESCRIPTION.md").read_text())
+        applied = self.tmp / "applied"; git("clone", "-q", str(self.hub), str(applied), cwd=self.tmp)
+        git("-c", "user.name=T", "-c", "user.email=t@t", "am", "-q", str(patches[0]), cwd=applied)
+        self.assertIn("a rule sent as a patch", git("log", "-1", "--format=%s", cwd=applied))
+        self.assertIn("No new commits", run("uv", "run", ".hemvist/contribute.py", cwd=proj).stdout)
+
         # the guard: a commit touching both .hemvist/ and project files is refused, and contribute refuses one that slipped through
         agents.write_text(agents.read_text() + "another\n"); (proj / "notes.md").write_text("n\n")
         git("add", "-A", cwd=proj)
@@ -147,7 +161,7 @@ class TestTemplateFlow(unittest.TestCase):
         proj = self.clone("gh-project")
         r = self.convert(proj)
         self.assertEqual(r.returncode, 0, r.stderr)
-        # Local repositories stand in for GitHub: "github.com" in the path is what selects the pull-request route.
+        # Local repositories stand in for GitHub: HEMVIST_HOST=github selects the pull-request route.
         upstream, fork = self.tmp / "github.com" / "owner" / "core.git", self.tmp / "fork.git"
         for repo in (upstream, fork):
             git("clone", "-q", "--bare", str(self.hub), str(repo), cwd=self.tmp)
@@ -161,7 +175,7 @@ class TestTemplateFlow(unittest.TestCase):
         agents.write_text(agents.read_text() + "a rule to send\n")
         git("commit", "-q", "-am", "AGENTS: a rule to send", cwd=proj)
 
-        env = {**ENV, "PATH": f"{stub.parent}{os.pathsep}{ENV['PATH']}", "FORK_URL": str(fork)}
+        env = {**ENV, "PATH": f"{stub.parent}{os.pathsep}{ENV['PATH']}", "FORK_URL": str(fork), "HEMVIST_HOST": "github"}
 
         def contribute(**extra):
             return subprocess.run(["uv", "run", ".hemvist/contribute.py"], cwd=proj, env={**env, **extra}, capture_output=True, text=True, encoding="utf-8")

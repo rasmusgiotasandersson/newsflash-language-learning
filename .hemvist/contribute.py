@@ -2,19 +2,28 @@
 """Send improvements you committed to .hemvist/ back to the upstream. Run from the project:
     uv run .hemvist/contribute.py
 
+    uv run .hemvist/contribute.py --patch DIR     the same, written as patch files in DIR instead of pushed
+
 Your commits that touched .hemvist/ are applied, with their messages, to a new branch cut from the upstream's
-latest master and pushed. A github.com upstream gets a fork and a pull request, or, when it is your own, the branch
-and a pull request without a fork (needs the GitHub CLI, signed in with `gh auth login`; the push uses that sign-in).
-Any other address gets the branch to review and merge.
+latest default branch. No particular host is needed. By default the branch is pushed:
+  - a github.com upstream gets a fork and a pull request, or, when it is your own, the branch and a pull request
+    without a fork (needs the GitHub CLI, signed in with `gh auth login`; the push uses that sign-in);
+  - a GitLab upstream gets the branch and, with the GitLab CLI (`glab`) installed, a merge request;
+  - a Codeberg, Gitea or Forgejo upstream gets the branch and, with `tea` installed, a pull request;
+  - any other address, a folder on this computer included, gets the branch, to review and merge there.
+A host the address does not give away is named with HEMVIST_HOST=github|gitlab|forgejo|git.
+With --patch, nothing is pushed: DIR gets one patch file per commit (apply them with `git am`) and DESCRIPTION.md, the title
+and text for a pull request, an email or a chat message, so a contribution needs no account anywhere.
 """
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import sys
 import time
 
-from lib import CORE, REMOTE, SOURCE_FILE, die, ensure_remote, git, require_project, resolve, source_get
+from lib import CORE, REMOTE, SOURCE_FILE, default_branch, die, ensure_remote, git, require_project, resolve, source_get
 
 
 def gh(*args):
@@ -48,13 +57,64 @@ def describe(tip, cwd):
     return title, "\n\n".join(f"## {s}\n\n{b}".strip() for s, b in commits)
 
 
+def host_kind(url):
+    """Which kind of host an upstream address is on: github, gitlab, forgejo (Codeberg, Gitea, Forgejo) or git (anything else)."""
+    named = os.environ.get("HEMVIST_HOST", "").lower()
+    if named in ("github", "gitlab", "forgejo", "git"):
+        return named
+    host = re.sub(r"^(?:[a-z+]+://)?(?:[^@/]*@)?([^/:]+).*$", r"\1", url.lower())
+    if host == "github.com":
+        return "github"
+    if "gitlab" in host:
+        return "gitlab"
+    if host == "codeberg.org" or "gitea" in host or "forgejo" in host:
+        return "forgejo"
+    return "git"
+
+
+def repo_path(url):
+    return re.sub(r"\.git$", "", re.sub(r"^(?:[a-z+]+://)?(?:[^@/]*@)?[^/:]+[:/]", "", url.strip().rstrip("/")))
+
+
+def write_patches(directory, tip, branch, title, body, cwd):
+    out = os.path.abspath(directory)
+    os.makedirs(out, exist_ok=True)
+    git("format-patch", "-q", "-o", out, f"{tip}..{branch}", cwd=cwd)
+    with open(os.path.join(out, "DESCRIPTION.md"), "w", encoding="utf-8") as f:
+        f.write(f"# {title}\n\n{body}\n\n---\nApply with `git am *.patch` in a clone of the upstream, or attach the patches to a pull request or an email.\n")
+    return out
+
+
+def open_review(kind, url, branch, base, title, body, cwd):
+    """After the branch is pushed: a merge or pull request through the host's own command-line tool when it is installed,
+    else the text to paste. The branch is already sent, so nothing here fails the contribution."""
+    repo = repo_path(url)
+    if kind == "gitlab" and shutil.which("glab"):
+        cmd = ["glab", "mr", "create", "--repo", repo, "--source-branch", branch, "--target-branch", base, "--title", title, "--description", body, "--yes"]
+    elif kind == "forgejo" and shutil.which("tea"):
+        cmd = ["tea", "pulls", "create", "--repo", repo, "--head", branch, "--base", base, "--title", title, "--description", body]
+    else:
+        print(f"Open a merge or pull request from {branch} into {base} on the upstream's site, with this title and text:\n\n{title}\n\n{body}")
+        return
+    if subprocess.run(cmd, cwd=cwd).returncode:
+        print(f"The branch is pushed, but the request could not be opened. Open it from {branch} into {base} with this title and text:\n\n{title}\n\n{body}")
+
+
 def main():
+    patch_dir = None
+    args = sys.argv[1:]
+    if args[:1] == ["--patch"]:
+        if len(args) != 2:
+            die("Usage: contribute.py [--patch DIR]")
+        patch_dir = args[1]
+    elif args:
+        die("Usage: contribute.py [--patch DIR]")
     root = require_project()
     if git("status", "--porcelain", "--", CORE, cwd=root).strip():
         die("Commit your changes to .hemvist/ first.")
     ensure_remote(root)
     url = source_get("url", root)
-    base = os.environ.get("UPSTREAM_REF", "master")
+    base = os.environ.get("UPSTREAM_REF") or default_branch(root) or "master"
     tip = resolve(base, root)
     if not tip:
         die(f"The upstream has no '{base}' branch.")
@@ -96,7 +156,12 @@ def main():
             git("update-ref", f"refs/{REMOTE}/contributed", "HEAD", cwd=root)
             print("Everything is already in the upstream.")
             return
-        if "github.com" in url:
+        kind = host_kind(url)
+        if patch_dir:
+            title, body = describe(tip, wt)
+            out = write_patches(patch_dir, tip, branch, title, body, wt)
+            print(f"Wrote {sent} patch file(s) and DESCRIPTION.md to {out}. Send them to the upstream's maintainers: apply with `git am *.patch`, or attach them to a pull request or an email.")
+        elif kind == "github":
             if not shutil.which("gh"):
                 die("The GitHub CLI is needed: https://cli.github.com, then run: gh auth login")
             repo = re.sub(r"\.git$", "", re.sub(r"^.*github\.com[:/]", "", url))
@@ -111,8 +176,14 @@ def main():
             if subprocess.run(["gh", "pr", "create", "--repo", repo, "--head", f"{login}:{branch}", "--base", base, "--title", title, "--body", body], cwd=root).returncode:
                 die(f"The branch is pushed to {fork}, but the pull request could not be opened. Nothing is recorded as sent: run this again once that is fixed.")
         else:
-            git("push", "-q", url, branch, cwd=wt)
+            r = subprocess.run(["git", "push", "-q", url, branch], cwd=wt, capture_output=True, text=True)
+            if r.returncode:
+                die(f"Could not push to {url}: {r.stderr.strip()}\nNothing is recorded as sent. Without write access there, run this again as: uv run .hemvist/contribute.py --patch DIR, "
+                    "and send what it writes (patch files and a description) to the upstream's maintainers.")
             print(f"Pushed {sent} commit(s) as branch {branch} to {url}. Review it there and merge it into {base}.")
+            if kind in ("gitlab", "forgejo"):
+                title, body = describe(tip, wt)
+                open_review(kind, url, branch, base, title, body, root)
         git("update-ref", f"refs/{REMOTE}/contributed", "HEAD", cwd=root)
     finally:
         subprocess.run(["git", "worktree", "remove", "--force", wt], cwd=root, capture_output=True)
