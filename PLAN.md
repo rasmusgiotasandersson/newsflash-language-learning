@@ -2,15 +2,15 @@
 
 ## Now
 
-- Test the app privately on an Android phone, over a cable: Rasmus [plan](plans/android-phone.md)
+- #2 Test the app privately on an Android phone, over a cable: Rasmus [plan](plans/android-phone.md) → [plan](plans/2-test-the-app-privately-on-an-android-phone-over-a.md)
 
 ## Next
 
 ## Waiting on
 
-- Put the app on an Android phone: Rasmus decides where it is published [plan](plans/android-phone.md) → [plan](plans/put-the-app-on-an-android-phone-rasmus-decides-whe.md)
+- #3 Put the app on an Android phone: Rasmus decides where it is published [plan](plans/android-phone.md) → [plan](plans/3-put-the-app-on-an-android-phone-rasmus-decides-whe.md)
 
 ## Later
 
-- Export the glossary and practice history as CSV or SQLite, without article texts
-- Sync the glossary and practice history between devices ([PROJECT.md](PROJECT.md) "Open questions")
+- #4 Export the glossary and practice history as CSV or SQLite, without article texts → [plan](plans/4-export-the-glossary-and-practice-history-as-csv-or.md)
+- #5 Sync the glossary and practice history between devices ([PROJECT.md](PROJECT.md) "Open questions") → [plan](plans/5-sync-the-glossary-and-practice-history-between-dev.md)
