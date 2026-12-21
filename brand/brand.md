@@ -102,4 +102,4 @@ Not yet changed anywhere in the product: the app is still called language-learni
 1. Does the brief read true?
 2. Which direction, or which parts of which? (Recommended: A with C's night set.)
 3. The name: Newsflash, Foreign Desk, Kiosk, another, or keep the descriptive one for now.
-4. Whether to apply the identity to the app once chosen (tokens into `app/src/index.css`, fonts, manifest icon, name, a dark set): not started.
+4. Applying the identity to the app (tokens into `app/src/index.css`, fonts, manifest icon, name, a dark set): done in [#14](../plans/14-apply-the-broadsheet-identity-to-the-app.md).
