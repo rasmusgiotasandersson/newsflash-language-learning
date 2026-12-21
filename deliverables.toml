@@ -10,6 +10,16 @@ description = "The recommended identity (Broadsheet, with a night edition) on on
 open = "brand/board.html"
 
 [[report]]
-name = "Design directions"
-description = "Three directions for the look and feel, each a rendered board: Broadsheet, Kiosk poster and Night reader."
+name = "Design direction: Broadsheet (recommended)"
+description = "One of three directions for the look and feel, as a rendered board."
 open = "brand/directions/broadsheet.html"
+
+[[report]]
+name = "Design direction: Kiosk poster"
+description = "One of three directions for the look and feel, as a rendered board."
+open = "brand/directions/poster.html"
+
+[[report]]
+name = "Design direction: Night reader"
+description = "One of three directions for the look and feel, as a rendered board."
+open = "brand/directions/night.html"
