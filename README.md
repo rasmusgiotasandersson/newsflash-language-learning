@@ -23,6 +23,10 @@ Anyone learning a language who would rather read something real than drill a phr
 
 It runs entirely in your browser: nothing to install from a store, no account, no server of ours. You bring a key for a language-model service ([OpenRouter](https://openrouter.ai/keys) gives access to many with one key), and reading two articles a day costs well under a dollar a month with the default model. Your key, glossary and practice history stay in your browser, and Export and Import in Settings move them to another device. Articles are fetched by your browser straight from the publisher, for you alone, and the project never copies, stores or serves article text.
 
+## Get it running
+
+Step by step, for people who have never done this: [INSTALL.md](INSTALL.md). It includes how to get the AI key the app needs. Newsflash is free and open source.
+
 ## Where it stands
 
 A hobby project, built by Rasmus Andersson with an AI agent. It works, in German and French, in English and Swedish. It is not yet published at a web address; until it is, you can run it yourself (below). Syncing between devices and a spreadsheet export of the glossary are planned, not built.
@@ -54,6 +58,10 @@ Running locally, the app can translate through Claude Code on your computer inst
 Pushing to `main` publishes it to GitHub Pages through `.github/workflows/pages.yml`, once Pages is set to deploy from GitHub Actions in the repository's settings.
 
 What the project is and the reasoning behind its design are in [PROJECT.md](PROJECT.md).
+
+## Built with Hemvist
+
+Newsflash Language Learning is built by one person and an AI agent working together in [Hemvist](https://github.com/rasmusgiotasandersson/hemvist-app), a free, open-source desktop app that keeps a long-running project as plain files (markdown in git), so that you and any AI agent can pick up exactly where the last session left off. What this app is for, every decision made and the plan ahead are in this repository for anyone to read. If you would like to work on something of your own this way, Hemvist is free to download.
 
 ## License
 
