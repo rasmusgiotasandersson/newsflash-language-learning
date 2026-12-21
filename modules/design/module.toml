@@ -1,0 +1,4 @@
+name = "design"
+description = "Brand and visual identity worked the way a design studio works with a founder: from the values and feel a product should carry to a finished identity, and its name when it needs one."
+requires_contract = 1
+capabilities = ["instructions", "scripts"]
