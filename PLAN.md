@@ -3,7 +3,6 @@
 ## Now
 
 - #2 Test the app privately on an Android phone, over a cable: Rasmus [plan](plans/android-phone.md) → [plan](plans/2-test-the-app-privately-on-an-android-phone-over-a.md)
-- #6 Prepare this project to be made public: conversations out of its history, a licence, Working together and a privacy read-through (agent). → [plan](plans/6-prepare-to-publish.md)
 
 ## Next
 

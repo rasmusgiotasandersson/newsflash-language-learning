@@ -21,3 +21,9 @@ No commit holds `transcripts/`; the working folder's files are unchanged; the pr
 ## What needs deciding
 
 What the read-through finds, if anything.
+
+## Outcome
+
+Done as planned. `transcripts/` was removed from every commit with git-filter-repo, after a copy of the folder to `~/hemvist-transcripts-2026-12-21/language-learning/` and a backup bundle, `~/hemvist-backup-2026-12-21-before-transcripts-language-learning.bundle`; the folder is back on disk unchanged (checked by checksum), ignored by `.gitignore`, and no commit holds it. Commit hashes changed, so saved links to older commits no longer resolve. The private GitHub repository was force-pushed. It already had an MIT licence and a README; a `Working together` section was added. Different from the plan: git-filter-repo also removed the untracked `.github/workflows/pages.yml`; it was restored, untracked as before, from the 20 December backup bundle, where only one commit ever touched it. The side repository for the conversations is made separately, with the core's `transcripts.py backup --create`. Rasmus's decision is in `DECISIONS.md`.
+
+**Privacy read-through** of the tracked files (the conversations no longer among them), for Rasmus to decide on: nothing personal found: no keys, addresses or names of private projects.
