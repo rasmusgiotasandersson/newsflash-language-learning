@@ -14,7 +14,8 @@
     uv run .hemvist/scripts/plan.py finished [--limit N]                    what left the plan, newest first, as JSON
 
 An item's line starts with its number, "#42", assigned by add (one more than the highest in PLAN.md, DONE.md and plans/, never reused); refer to it as [#42](plans/42-name.md).
-An ITEM is the item's text as PLAN.md has it (its plan link may be left out). Every change is committed at once, on its own:
+An ITEM is the item's text as PLAN.md has it (its plan link may be left out), or its number ("42" or "#42").
+add --file plans/42-name.md gives the item the number the page is named after, when nothing else uses it. Every change is committed at once, on its own:
 it is applied to the committed files too and committed through an index of its own, so another session's uncommitted
 edits to them, and anything staged, stay as they were. The commit hook still runs. Output is one line of JSON;
 a failure exits 1 with {"error": "..."}. Add --no-commit to change the files without committing.
@@ -395,8 +396,8 @@ def finished(root, limit=40):
     return sorted(from_done + older, key=lambda f: -f["when"])[:limit]
 
 
-def next_id(root):
-    """The next free item number: one more than the highest in PLAN.md, DONE.md and the names of plans/ files."""
+def used_ids(root, besides=None):
+    """The item numbers in use: in PLAN.md, DONE.md and the names of plans/ files, the file `besides` left out."""
     root = Path(root)
     seen = [0]
     for f in ("PLAN.md", "DONE.md"):
@@ -407,8 +408,27 @@ def next_id(root):
                 if m:
                     seen.append(int(m.group(1)))
     if (root / "plans").is_dir():
-        seen += [int(m.group(1)) for f in (root / "plans").glob("*.md") if (m := re.match(r"^(\d+)-", f.name))]
-    return max(seen) + 1
+        seen += [int(m.group(1)) for f in (root / "plans").glob("*.md")
+                 if (m := re.match(r"^(\d+)-", f.name)) and (besides is None or f.name != Path(besides).name)]
+    return seen
+
+
+def next_id(root, besides=None):
+    """The next free item number: one more than the highest in PLAN.md, DONE.md and the names of plans/ files."""
+    return max(used_ids(root, besides)) + 1
+
+
+def resolve_item(root, item):
+    """An --item given as its number ("53" or "#53") becomes the item's line in PLAN.md; any other text is kept."""
+    m = re.fullmatch(r"#?(\d+)", (item or "").strip())
+    p = Path(root) / "PLAN.md"
+    if not m or not p.exists():
+        return item
+    n = int(m.group(1))
+    line = next((x for s in parse_plan(p.read_text(encoding="utf-8")) for x in s["items"] if item_id(x) == n), None)
+    if line is None:
+        raise PlanError(f"No item #{n} in PLAN.md.")
+    return line
 
 
 def number(root):
@@ -592,6 +612,8 @@ def section_arg(s):
 def run(args):
     root = Path(args.root).resolve()
     c = not args.no_commit
+    if getattr(args, "item", None):
+        args.item = resolve_item(root, args.item)
     if args.cmd == "show":
         sections = read_plan(root)
         name = _git(root, "config", "user.name").stdout.strip().split()
@@ -607,7 +629,10 @@ def run(args):
         if not what:
             raise PlanError("empty")
         if item_id(what) is None:
-            what = f"#{next_id(root)} {what}"
+            named = re.match(r"^(\d+)-", Path(args.file).name) if args.file else None
+            if named and int(named.group(1)) in used_ids(root, besides=args.file):
+                raise PlanError(f"#{named.group(1)} is already in use; name {args.file} after a free number, or without one.")
+            what = f"#{int(named.group(1)) if named else next_id(root, besides=args.file)} {what}"
         line = f"{what} ({who})." if who else f"{what}."
         if args.file:   # claimed in the same step: the item is added already linked to its page, in one commit
             if not (root / args.file).exists():

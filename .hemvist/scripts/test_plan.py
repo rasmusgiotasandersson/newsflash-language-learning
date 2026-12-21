@@ -287,6 +287,32 @@ class TestCommands(unittest.TestCase):
         self.assertEqual(sorted(sh("git", "show", "--name-only", "--format=", "HEAD", cwd=self.root).stdout.split()), ["PLAN.md", "plans/new.md"])
         self.assertIn("New thing (agent). → [plan](plans/new.md)", sh("git", "show", "HEAD:PLAN.md", cwd=self.root).stdout)
 
+    def test_add_with_a_page_named_first_takes_its_number(self):
+        (self.root / "plans").mkdir()
+        (self.root / "plans" / "4-older.md").write_text("x\n")
+        (self.root / "plans" / "5-new.md").write_text("The plan.\n")
+        code, out = self.run_plan("add", "--section", "Now", "--what", "New thing", "--who", "agent", "--file", "plans/5-new.md")
+        self.assertEqual((code, out["committed"]), (0, True), out)
+        self.assertIn("- #5 New thing (agent). → [plan](plans/5-new.md)", (self.root / "PLAN.md").read_text())
+        (self.root / "plans" / "5-again.md").write_text("Another.\n")
+        code, out = self.run_plan("add", "--section", "Now", "--what", "Clash", "--file", "plans/5-again.md")
+        self.assertEqual(code, 1)
+        self.assertIn("#5 is already in use", out["error"])
+
+    def test_item_given_by_its_number(self):
+        self.run_plan("add", "--section", "Later", "--what", "Numbered idea", "--who", "agent")
+        line = next(l for l in (self.root / "PLAN.md").read_text().splitlines() if "Numbered idea" in l)
+        n = plan.item_id(line[2:])
+        code, out = self.run_plan("move", "--item", str(n), "--to", "Next")
+        self.assertEqual((code, out["committed"]), (0, True), out)
+        code, out = self.run_plan("finish", "--item", f"#{n}")
+        self.assertEqual((code, out["committed"]), (0, True), out)
+        self.assertNotIn("Numbered idea", (self.root / "PLAN.md").read_text())
+        self.assertIn(f"Done · #{n} Numbered idea (agent).", (self.root / "DONE.md").read_text())
+        code, out = self.run_plan("finish", "--item", "999")
+        self.assertEqual(code, 1)
+        self.assertIn("No item #999", out["error"])
+
     def test_link_writes_the_file_only(self):
         code, out = self.run_plan("link", "--item", "Someday.", "--file", "plans/someday.md")
         self.assertEqual((code, out["linked"]), (0, True))
