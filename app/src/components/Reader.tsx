@@ -174,6 +174,7 @@ function ArticleView({ article, known, rate }: { article: Article; known: string
           </span>
         )}
       </p>
+      <p className="muted reading-hint">{t('reader.stopAnywhere')}</p>
       {analysis?.status === 'error' && (
         <p className="notice error-notice">
           {t('reader.failed', { error: analysis.error ?? '' })}{' '}

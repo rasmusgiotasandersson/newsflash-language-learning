@@ -9,6 +9,7 @@ export const sv: Dictionary = {
   'tab.glossary': 'Ordlista',
   'tab.settings': 'Inställningar',
 
+  'reader.stopAnywhere': 'Läs så långt du vill. Tryck på ett ord du behöver hjälp med så hamnar det i din övningslista. Kom tillbaka imorgon och läs lite längre.',
   'reader.topStory': 'Toppnyhet',
   'reader.nextStory': 'Nästa nyhet',
   'reader.articlesRead': 'Lästa artiklar',

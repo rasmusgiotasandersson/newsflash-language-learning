@@ -12,6 +12,7 @@ export const en = {
   'tab.glossary': 'Glossary',
   'tab.settings': 'Settings',
 
+  'reader.stopAnywhere': 'Read as far as you like. Tap any word you need help with and it joins your practice list. Come back tomorrow and read a little further.',
   'reader.topStory': 'Top story',
   'reader.nextStory': 'Next story',
   'reader.articlesRead': 'Articles read',

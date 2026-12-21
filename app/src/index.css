@@ -611,3 +611,5 @@ button.good {
     font-size: 1rem;
   }
 }
+
+.reading-hint { font-size: 0.875rem; margin: 0 0 12px; }

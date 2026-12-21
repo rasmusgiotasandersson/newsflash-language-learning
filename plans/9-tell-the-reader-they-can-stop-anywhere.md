@@ -13,3 +13,7 @@ A short line above each article, in English and Swedish: read as far as you like
 ## How it is checked
 
 Typecheck, tests, and the line visible above an article in the running app.
+
+## Outcome
+
+Done 2026-12-21. A muted line above every article (`reader.stopAnywhere`, English and Swedish) says to read as far as you like, that tapped words join the practice list, and to come back tomorrow. Typecheck and tests pass; not yet seen in the running app.
