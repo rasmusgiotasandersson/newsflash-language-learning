@@ -1,4 +1,4 @@
-# Brand: Foreign Desk (working name: language-learning)
+# Brand: Newsflash (working name: language-learning)
 
 Drafted 2026-12-21 by an agent following [the design module](../modules/design/design.md), from the project's own documents and Rasmus's description, for him to react to. It was not worked out in conversation: the brief and the feel are the agent's reading, and nothing here is settled until Rasmus has said yes to it. Plan item [#7](../plans/7-design-run-and-readme-pitch.md).
 
@@ -37,7 +37,7 @@ Three boards, rendered and checked, with an invented sample article (none of a p
 - **Imagery.** The words are the picture. No illustration, mascots or flags. The publisher's own photo is not used (the app shows the text only).
 - **Motion.** The highlight fades in over 120 ms; nothing bounces. None under the reduced-motion setting.
 - **Voice.** An editor's: *Haushalt, der: the budget. You've met it three times.* We say *Got it*, never *Amazing!* Never: streak, XP, level up, fire, crush, unlock, hustle, journey.
-- **Logo.** The wordmark is *Foreign Desk* in Newsreader italic semibold between a double rule, like a nameplate. The icon is two text columns with one highlighted line across both; it holds at 16 px. See [board.html](board.html).
+- **Logo.** The wordmark is *Newsflash* in Newsreader italic semibold between a double rule, like a nameplate. The icon is two text columns with one highlighted line across both; it holds at 16 px. See [board.html](board.html).
 
 ### Contrast, computed with `modules/design/contrast.py`
 
@@ -83,22 +83,23 @@ The working name is *language-learning*, a description. Brief for a name: it sho
 
 | Candidate | Kind | In favour | Against |
 |---|---|---|---|
-| **Foreign Desk** | metaphor (newspaper) | The foreign desk is where a paper handles news from abroad; the reader becomes the one at it; distinctive, and fits the identity completely | "Foreign" reads as othering to some; two words; a bit of an in-joke for people who know newsrooms |
+| **Newsflash** | metaphor (news bulletin) | Says "news" for anyone searching for the idea or browsing language apps; one short word, easy to say in English and Swedish; "flash" sits next to flashcards; no journalist's jargon | Generic, so it needs the descriptor to be found; "flash" suggests brief and breaking where the app gives one full story a day; several news-learning apps share the "News" prefix |
+| Foreign Desk | metaphor (newspaper) | The foreign desk is where a paper handles news from abroad; the reader becomes the one at it; distinctive, and fits the identity completely | "Foreign" reads as othering to some; two words; a newsroom term that means little to the readers it is for; says nothing about language or search |
 | Kiosk | metaphor (newsstand) | Short; the same word in German, French and Swedish; friendly | Generic and weak as a mark; many products named Kiosk (`kiosk` on npm, a GitHub project with 3.5k stars, GlobalExam's Kiosk feature) |
 | Interlinear | descriptive (scholarly) | Names the side-by-side idea precisely | Few people know the word; four syllables; Obsidian and HypLern already use it |
-| Broadsheet | metaphor (newspaper) | The paper of record's own word | Means a paper size and a style; `broadsheet` is taken on npm and as `.com`; weaker than Foreign Desk |
+| Broadsheet | metaphor (newspaper) | The paper of record's own word | Means a paper size and a style; `broadsheet` is taken on npm and as `.com`; weaker than Newsflash |
 
-Screening, December 2026: GitHub names and npm packages looked up by script, the App Store and Play searched through the web with the product's description, domains through DNS. No language-learning app named Foreign Desk or Broadsheet turned up (a news-learning app called WireLingo exists; Kiosk and Interlinear do appear in the field); `foreigndesk.io` showed no name servers at the time (`.com` and `.app` are taken). This is not legal clearance and not a trademark search: the registers (USPTO, EUIPO, WIPO) have not been searched and a lawyer should do that before money is spent on the name.
+Screening, December 2026: GitHub names and npm packages looked up by script, the App Store and Play searched through the web with the product's description, domains through DNS. No language-learning app named Newsflash, Foreign Desk or Broadsheet turned up (a news-learning app called WireLingo exists; Kiosk and Interlinear do appear in the field); `foreigndesk.io` showed no name servers at the time (`.com` and `.app` are taken). Newsflash, screened on 2026-12-21 the same way: GitHub has several unrelated projects of the name (a news-feed reader on Flathub, an Android news app, an R package) and none in language learning; the App Store search found the news-learning apps NewsLearner, Newslang, Newsdle, Readle and Bouquino and none called Newsflash; `newsflash` is taken on npm and `newsflash.app` and `newsflash.io` have name servers, while `newsflashlanguage.com` has none. This is not legal clearance and not a trademark search: the registers (USPTO, EUIPO, WIPO) have not been searched and a lawyer should do that before money is spent on the name.
 
-**Recommendation: Foreign Desk.** It is the only candidate that is both distinctive and the whole product in a phrase. The risk to weigh: the word *foreign*, which several speakers of the target languages might not like; *Kiosk* is the neutral fallback.
+**Recommendation: Newsflash** (Rasmus, 2026-12-21, replacing Foreign Desk). Its audience is learners, not journalists: *news* in the name tells a newcomer what the app is and is the word someone searching for the idea would try, and it is shorter than Foreign Desk. The risks to weigh: it is generic, so the descriptor *Language Learning* does the distinguishing, and *flash* suggests brief where the app gives one full story a day, which the tagline carries. Foreign Desk, distinctive but a newsroom insider's word, is the alternative; *Kiosk* is the neutral fallback.
 
 Not yet changed anywhere in the product: the app is still called language-learning, and its storage and manifest names are unchanged.
 
-**How the name is used** (Rasmus, 2026-12-21): the logo and the app's own screens say only *Foreign Desk*; the app store listing and the GitHub title say *Foreign Desk Language Learning*, so a newcomer sees what it is and people who know it can still find it. The descriptor is a proposal.
+**How the name is used** (Rasmus, 2026-12-21): the logo and the app's own screens say only *Newsflash*; the app store listing and the GitHub title say *Newsflash Language Learning*, so a newcomer sees what it is and people who know it can still find it. The descriptor is a proposal.
 
 ## Decisions for Rasmus
 
 1. Does the brief read true?
 2. Which direction, or which parts of which? (Recommended: A with C's night set.)
-3. The name: Foreign Desk, Kiosk, another, or keep the descriptive one for now.
+3. The name: Newsflash, Foreign Desk, Kiosk, another, or keep the descriptive one for now.
 4. Whether to apply the identity to the app once chosen (tokens into `app/src/index.css`, fonts, manifest icon, name, a dark set): not started.

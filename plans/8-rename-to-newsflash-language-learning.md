@@ -22,3 +22,7 @@ The name in `PROJECT.md`, the generated preload in `AGENTS.md`, `README.md`, `br
 ## How it is checked
 
 A search shows no remaining use of the old name outside the history and the record of the change; the boards are looked at again where the logo shows; the pre-commit hook passes.
+
+## Outcome
+
+Done on 2026-12-21. The name in use is Newsflash Language Learning, short name Newsflash, in `PROJECT.md`, `AGENTS.md`'s preload, `README.md` (its note on the name now explains Newsflash), `brand/brand.md` (a new candidate row, the screening, the recommendation and how the name is used), `brand/tokens.css` and the boards, where the wordmark and the icon labels were re-rendered and looked at. Foreign Desk stays in `brand/brand.md` as the alternative and in [#7](7-design-run-and-readme-pitch.md)'s outcome as history. The app's code, storage and manifest names are still language-learning. Open: the trademark registers (USPTO, EUIPO, WIPO) are not searched.
