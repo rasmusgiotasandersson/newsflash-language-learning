@@ -3,13 +3,13 @@
 ## Now
 
 - #2 Test the app privately on an Android phone, over a cable: Rasmus [plan](plans/android-phone.md) → [plan](plans/2-test-the-app-privately-on-an-android-phone-over-a.md)
+- #11 Add Italian: Rasmus decides the source (a first check of the options is in the plan). → [plan](plans/11-add-italian.md)
 
 ## Next
 
 ## Waiting on
 
 - #3 Put the app on an Android phone: Rasmus decides where it is published [plan](plans/android-phone.md) → [plan](plans/3-put-the-app-on-an-android-phone-rasmus-decides-whe.md)
-- #11 Add Italian: Rasmus decides the source (a first check of the options is in the plan). → [plan](plans/11-add-italian.md)
 
 ## Later
 
