@@ -3,6 +3,7 @@
 ## Now
 
 - #2 Test the app privately on an Android phone, over a cable: Rasmus [plan](plans/android-phone.md) → [plan](plans/2-test-the-app-privately-on-an-android-phone-over-a.md)
+- #12 Publish Newsflash as a web page, with a guide page that includes how to get an OpenRouter key (Rasmus, agent). → [plan](plans/12-publish-as-a-web-page-with-a-guide.md)
 
 ## Next
 
