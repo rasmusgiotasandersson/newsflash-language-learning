@@ -1,4 +1,4 @@
-# Prepare this project to be made public
+# #6 Prepare this project to be made public
 
 Scope: project
 
