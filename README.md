@@ -8,7 +8,7 @@ Every day, Newsflash fetches a top story from a paper of record in the language 
 
 ## Who it is for
 
-People past the first steps in a language who would rather read something real than drill a phrase book: the day's actual headline, with the help to get through it. It suits you if you want to follow German or French news and understand it, more than if you mainly want to hold a conversation. German (from Tagesschau) and French (from franceinfo) are there so far, translated into English or Swedish.
+Anyone learning a language who would rather read something real than drill a phrase book, from the very first day. A beginner understands almost nothing at first, and that is the idea: the translation, the highlighting and the word popup carry you through, and you take away a handful of words each day. Read only the opening paragraph if that is all you can take in; the next day you will know a little more of it. It suits you if you want to follow German or French news and understand it, more than if you mainly want to hold a conversation.
 
 ## What makes it different
 
