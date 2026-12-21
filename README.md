@@ -4,7 +4,7 @@
 
 Every day, Newsflash fetches a top story from a paper of record in the language you are learning and sets it beside a translation into one you know. Touch any word or phrase and the matching part of the other side lights up, with how it sounds. The words you look up, and only those, become your glossary, and flashcards with spaced repetition bring them back just before you would forget them. It is a way to read a country's news and see how the world looks from there, and to pick the language up while you do.
 
-*Newsflash* is the news in brief; here it is one full story a day in the language you are learning, and the flashcards keep what you looked up. (A working name, and so is this look; see [brand/brand.md](brand/brand.md).)
+*Newsflash* is the news in brief; here it is one full story a day in the language you are learning, and the flashcards keep what you looked up.
 
 ## Who it is for
 

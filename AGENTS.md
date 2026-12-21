@@ -100,11 +100,9 @@ How to work in any project that carries Hemvist core (`.hemvist/`), "the core" f
 
 ## What this repo is
 
-Learn a language by reading the news in it (proposed name Newsflash Language Learning, short name Newsflash, see [brand/brand.md](brand/brand.md); the working name is language-learning). Each time it is opened, it fetches the day's top story from a free news source of record in the language being learned and shows it side by side with a translation into one the reader knows. Touching a word or phrase lights it up together with the matching part of the translation, with how it sounds, and the words looked up become flashcards. An open-source app for people who want to read a country's news and follow how world events are seen there, more than to hold a conversation.
+Learn a language by reading the news in it. Each time it is opened, it fetches the day's top story from a free news source of record in the language being learned and shows it side by side with a translation into one the reader knows. Touching a word or phrase lights it up together with the matching part of the translation, with how it sounds, and the words looked up become flashcards. An open-source app for people who want to read a country's news and follow how world events are seen there, more than to hold a conversation.
 
 The purpose is learning languages, with the news as the way in. So the app suits people who want to read a country's news and follow how world events are seen there, more than people who mainly want to hold a conversation.
-
-The working name is `language-learning`. It can be renamed.
 
 ### What it does
 
