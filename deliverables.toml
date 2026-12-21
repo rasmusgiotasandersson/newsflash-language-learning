@@ -3,3 +3,13 @@ name = "Language learning app"
 description = "The web app: read the news side by side with a translation, glossary and flashcards"
 run = "npm run dev -- --host 127.0.0.1 --port {port} --strictPort"
 cwd = "app"
+
+[[report]]
+name = "Brand identity board"
+description = "The recommended identity (Broadsheet, with a night edition) on one page: wordmark, colour, type, components."
+open = "brand/board.html"
+
+[[report]]
+name = "Design directions"
+description = "Three directions for the look and feel, each a rendered board: Broadsheet, Kiosk poster and Night reader."
+open = "brand/directions/broadsheet.html"

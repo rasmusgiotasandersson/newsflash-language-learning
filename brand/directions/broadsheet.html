@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Direction A — Broadsheet</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><style>
+@font-face{font-family:'Newsreader';font-weight:100 900;font-style:normal;font-display:swap;src:url(../fonts/newsreader/newsreader-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'Newsreader';font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+0100-02AF,U+1E00-1EFF,U+2020,U+20A0-20CF,U+2113,U+2C60-2C7F,U+A720-A7FF;src:url(../fonts/newsreader/newsreader-latin-ext-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'Newsreader';font-weight:100 900;font-style:italic;font-display:swap;unicode-range:U+0100-02AF,U+1E00-1EFF,U+2020,U+20A0-20CF,U+2113,U+2C60-2C7F,U+A720-A7FF;src:url(../fonts/newsreader/newsreader-latin-ext-wght-italic.woff2) format('woff2')}
+@font-face{font-family:'Newsreader';font-weight:100 900;font-style:italic;font-display:swap;src:url(../fonts/newsreader/newsreader-latin-wght-italic.woff2) format('woff2')}
+@font-face{font-family:'Source Sans 3';font-weight:100 900;font-style:normal;font-display:swap;src:url(../fonts/source-sans-3/source-sans-3-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'Source Sans 3';font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+0100-02AF,U+1E00-1EFF,U+2020,U+20A0-20CF,U+2113,U+2C60-2C7F,U+A720-A7FF;src:url(../fonts/source-sans-3/source-sans-3-latin-ext-wght-normal.woff2) format('woff2')}
+
+*{box-sizing:border-box}
+body{margin:0;background:#ecebe8;color:#222;font:14px/1.5 -apple-system,system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 32px 48px}
+.top{display:flex;gap:24px;align-items:baseline;justify-content:space-between;border-bottom:1px solid #bbb;padding-bottom:12px;margin-bottom:20px}
+.top h1{margin:0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#555;font-weight:600}
+.top .idea{font-size:16px;max-width:760px;color:#111}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.tags span{font-size:12px;background:#fff;border:1px solid #ccc;border-radius:99px;padding:1px 10px;color:#444}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.card{background:#fff;border:1px solid #d2d0cb;border-radius:6px;padding:16px 18px}
+.card h2{margin:0 0 10px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#777;font-weight:600}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.sw div{border:1px solid rgba(0,0,0,.12);border-radius:4px;padding:8px;font-size:12px;line-height:1.35}
+.sw b{display:block;font-size:12px}
+table.c{border-collapse:collapse;width:100%;font-size:12px;margin-top:10px}
+table.c td{padding:3px 6px;border-top:1px solid #eee}
+table.c .chip{display:inline-block;width:42px;text-align:center;border-radius:3px;border:1px solid rgba(0,0,0,.15);font-weight:600}
+.ok{color:#14663a}.warn{color:#9a5b00}.bad{color:#a11}
+.risk{background:#fbf4e6;border-color:#e3d1a4}.risk p{margin:0}
+.full{grid-column:1/-1}
+.stage{background:#d9d7d1;border-radius:6px;padding:28px;display:flex;gap:28px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+
+
+.d{--bg:#EFEDE6;--paper:#FAF9F5;--paper2:#FAF9F5;--ink:#151412;--muted:#5D5A52;--line:#D3CFC3;--brand:#B8231A;--brand-text:#B8231A;--onbrand:#FFF9F0;--topbg:#151412;--ontop:#F2EFE6;--toprule:none;
+--hl-a:#FFE680;--hl-a2:#FFE680;--hl-b:#FFF2BD;--hl-b2:#FFF2BD;--hl-a-shadow:0 0 0 1px #E8CC4F;--hl-a2-shadow:0 0 0 1px #E8CC4F;--pop:#151412;--onpop:#F2EFE6;--pop-accent:#FFE680;--rpop:4px;
+--head:'Newsreader',Georgia,serif;--text:'Newsreader',Georgia,serif;--ui:'Source Sans 3',system-ui,sans-serif;--ipa:'Source Sans 3','Noto Sans','Segoe UI',system-ui,sans-serif;--hw:600;--hls:-.012em;--logols:-.01em;--h2:32px;--tsize:18px;--rwin:3px;--rcard:3px;--rbtn:3px;--shadow:none}
+.d .logo{font-style:italic}.d article .ttl{border-top:3px double var(--ink);padding-top:10px}
+
+.d .rd{width:980px;background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:14px;line-height:1.4;border-radius:var(--rwin);overflow:hidden;box-shadow:0 0 0 1px var(--line),0 18px 40px rgba(0,0,0,.2)}
+.d .top{display:flex;gap:22px;align-items:baseline;padding:14px 24px;border-bottom:var(--toprule);background:var(--topbg);color:var(--ontop)}
+.d .logo{font-family:var(--head);font-size:24px;font-weight:var(--hw);letter-spacing:var(--logols);margin-right:auto}
+.d .pair,.d .src{font-size:12.5px;opacity:.85}.d .nav{font-size:13px;display:flex;gap:14px}.d .nav b{border-bottom:2px solid var(--brand)}.d .nav i{font-style:normal;color:var(--muted);font-size:12px}.d .nav i.due{background:var(--brand);color:var(--onbrand);border-radius:99px;padding:0 8px}
+.d .cols{display:grid;grid-template-columns:1fr 1fr;gap:0;position:relative;min-height:350px}
+.d article{padding:26px 34px 34px;background:var(--paper)}.d article+article{border-left:1px solid var(--line);background:var(--paper2)}
+.d .kick{font:600 11px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--brand-text);margin-bottom:8px}
+.d article .ttl{font-family:var(--head);font-weight:var(--hw);font-size:var(--h2);line-height:1.08;margin:0 0 14px;letter-spacing:var(--hls)}
+.d article p{font-family:var(--text);font-size:var(--tsize);line-height:1.55;margin:0 0 12px;max-width:44ch}
+.d mark{color:inherit;border-radius:2px;padding:0 1px}.d mark.a{background:var(--hl-a);box-shadow:var(--hl-a-shadow)}.d mark.b{background:var(--hl-b)}
+.d article:last-of-type mark.a{background:var(--hl-a2);box-shadow:var(--hl-a2-shadow)}.d article:last-of-type mark.b{background:var(--hl-b2)}
+.d .pop{position:absolute;left:150px;top:205px;width:268px;background:var(--pop);color:var(--onpop);border-radius:var(--rpop);padding:12px 14px;box-shadow:0 10px 26px rgba(0,0,0,.28);font-family:var(--ui)}
+.d .pop .w{font-family:var(--head);font-size:22px;font-weight:var(--hw);display:flex;align-items:center;gap:8px}.d .play{border:0;border-radius:99px;width:26px;height:26px;background:var(--brand);color:var(--onbrand);font-size:10px}
+.d .pop .ipa{font-family:var(--ipa);font-size:15px;margin:2px 0 6px}.d .pop .ipa i{font:italic 12px var(--ui);opacity:.7}
+.d .pop .g{font-size:12.5px;opacity:.85}.d .pop .tr{font-weight:600;margin-top:4px}.d .pop .added{margin-top:8px;font-size:11.5px;color:var(--pop-accent)}
+.d .card2{width:290px;background:var(--paper);border:1px solid var(--line);border-radius:var(--rcard);padding:14px 16px;color:var(--ink);font-family:var(--ui);text-align:center;box-shadow:var(--shadow)}
+.d .card2 .q{font-family:var(--head);font-size:30px;font-weight:var(--hw);margin:8px 0 2px}.d .card2 .muted{color:var(--muted);font-family:var(--ipa)}
+.d .row3{display:flex;gap:6px;margin-top:14px;font-size:12px}.d .row3 span{flex:1;border:1px solid var(--line);border-radius:var(--rbtn);padding:7px 2px}.d .row3 .on{background:var(--brand);color:var(--onbrand);border-color:var(--brand);font-weight:600}
+.d .spec .h1{font-family:var(--head);font-weight:var(--hw);font-size:42px;line-height:1.05;margin:0 0 10px;letter-spacing:var(--hls)}
+.d .spec p{margin:0 0 10px;font-family:var(--text);font-size:17px;line-height:1.5}.d .spec .ipa{font-family:var(--ipa);font-size:17px;color:var(--muted)}.d .spec small{display:block;font-family:var(--ui);color:var(--muted);font-size:12px;margin-top:8px}
+.d .copy p{margin:0 0 10px;font-family:var(--text);font-size:16px}.d .copy .no{color:#888;text-decoration:line-through}
+
+</style></head><body><div class="wrap">
+<div class="top"><div><h1>Direction A — Broadsheet</h1><div class="idea">The paper of record, in two languages: newsprint, black ink, a masthead and fine rules, and a highlighter-yellow that lights a word on both sides at once. It treats the reader as a grown-up who reads the paper, and makes the news the star.</div><div class="tags"><span>literate, not academic</span><span>serious, not stiff</span><span>calm, not gamified</span><span>era: classic · role: an editor at your side</span></div></div></div>
+<div class="grid">
+<div class="card"><h2>Type</h2><div class="d"><div class="spec"><div class="h1">Read the news in the language you are learning.</div>
+<p>One story a day, from a paper of record, next to a translation. Touch a word and its match lights up on the other side, with how it sounds. The words you needed become your flashcards.</p>
+<div class="ipa">/ˈhaʊsˌhalt/ · /ɑ̃fɑ̃/ · /ˈʃtʏkçən/</div><small>Newsreader (headlines and the article text) with Source Sans 3 (interface and IPA). Both SIL OFL.</small></div></div></div>
+<div class="card"><h2>Colour and contrast</h2><div class="sw"><div style="background:#EFEDE6;color:#111"><b>Newsprint</b>#EFEDE6<br>background</div><div style="background:#FAF9F5;color:#111"><b>Page</b>#FAF9F5<br>reading surface</div><div style="background:#151412;color:#fff"><b>Ink</b>#151412<br>text, the masthead</div><div style="background:#5D5A52;color:#fff"><b>Grey ink</b>#5D5A52<br>secondary text</div><div style="background:#B8231A;color:#fff"><b>Edition red</b>#B8231A<br>brand, kickers, the due count</div><div style="background:#FFE680;color:#111"><b>Highlighter</b>#FFE680<br>the linked pair, never text</div><div style="background:#D3CFC3;color:#111"><b>Rule</b>#D3CFC3<br>lines</div></div><table class="c"><tr><td><span class="chip" style="background:#FAF9F5;color:#151412">Aa</span></td><td>text on the page</td><td>#151412 on #FAF9F5</td><td class="ok">17.5:1 AAA</td></tr><tr><td><span class="chip" style="background:#FAF9F5;color:#5D5A52">Aa</span></td><td>muted on the page</td><td>#5D5A52 on #FAF9F5</td><td class="ok">6.5:1 AA</td></tr><tr><td><span class="chip" style="background:#B8231A;color:#FFF9F0">Aa</span></td><td>label on red</td><td>#FFF9F0 on #B8231A</td><td class="ok">6.1:1 AA</td></tr><tr><td><span class="chip" style="background:#FAF9F5;color:#B8231A">Aa</span></td><td>red text on the page</td><td>#B8231A on #FAF9F5</td><td class="ok">6.1:1 AA</td></tr><tr><td><span class="chip" style="background:#FFE680;color:#151412">Aa</span></td><td>text on the highlighter</td><td>#151412 on #FFE680</td><td class="ok">14.8:1 AAA</td></tr><tr><td><span class="chip" style="background:#151412;color:#F2EFE6">Aa</span></td><td>text on the masthead</td><td>#F2EFE6 on #151412</td><td class="ok">16.0:1 AAA</td></tr></table></div>
+<div class="card full"><h2>The product, in this direction — desktop browser; an invented sample article, not from any publisher</h2><div class="stage"><div class="d"><div class="rd">
+ <div class="top"><span class="logo">Foreign Desk</span><span class="pair">Deutsch → English</span><span class="src">Tagesschau · Tue 22 Dec</span><span class="nav"><b>Today</b> Glossary <i>38</i> Cards <i class="due">12 due</i></span></div>
+ <div class="cols">
+  <article lang="de"><div class="kick">Politik</div><div class="ttl">Bundestag beschließt Haushalt für 2027</div>
+   <p>Der Bundestag hat den <mark class="a">Haushalt</mark> für das kommende Jahr <mark class="b">beschlossen</mark>. Die Abgeordneten stimmten am Freitag nach monatelangen Verhandlungen mit großer Mehrheit zu.</p>
+   <p>Besonders umstritten war bis zuletzt die Frage, wie stark die Ausgaben für die Verteidigung steigen sollen.</p></article>
+  <article lang="en"><div class="kick">Politics</div><div class="ttl">Bundestag passes budget for 2027</div>
+   <p>The Bundestag has <mark class="b">passed</mark> the <mark class="a">budget</mark> for the coming year. After months of negotiations, the members voted in favour by a large majority on Friday.</p>
+   <p>Until the end, the most contested question was how much defence spending should rise.</p></article>
+  <div class="pop"><div class="w">Haushalt <button class="play" aria-label="Hear it">▶</button></div><div class="ipa">/ˈhaʊsˌhalt/ · <i>as in the text</i></div>
+   <div class="g">der Haushalt · noun, masculine, nominative singular</div><div class="tr">budget; household</div><div class="added">Added to your glossary</div></div>
+ </div></div></div><div class="d"><div class="card2"><b>Flashcard</b><div class="q">der Haushalt</div><div class="muted">/ˈhaʊsˌhalt/</div><div class="row3"><span>Didn't get it</span><span>Barely</span><span class="on">Got it</span></div></div></div></div></div>
+<div class="card"><h2>Voice</h2><div class="d"><div class="copy"><p><b>Today's story</b>, from Tagesschau, translated for you.</p><p>You looked up 6 words today. They'll come back tomorrow, and the day after.</p><p>Haushalt, der: <i>the budget.</i> You've met it three times.</p><p class="no">You're on fire! 🔥 Don't break your streak!</p></div></div></div>
+<div class="card risk"><h2>What it risks</h2><p>Could tip into <i>stuffy</i> or into the cosplay of a newspaper (fake mastheads, drop caps everywhere); it needs the restraint of a good paper's web design. The red and the yellow are the only colour: both have to stay rare.</p></div>
+</div></div></body></html>

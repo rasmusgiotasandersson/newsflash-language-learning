@@ -1,0 +1,174 @@
+{
+ "light": [
+  [
+   "text on background",
+   "#151412",
+   "#EFEDE6",
+   15.7,
+   "AAA"
+  ],
+  [
+   "text on surface",
+   "#151412",
+   "#FAF9F5",
+   17.5,
+   "AAA"
+  ],
+  [
+   "muted text on background",
+   "#5D5A52",
+   "#EFEDE6",
+   5.9,
+   "AA"
+  ],
+  [
+   "muted text on surface",
+   "#5D5A52",
+   "#FAF9F5",
+   6.5,
+   "AA"
+  ],
+  [
+   "label on brand",
+   "#FFF9F0",
+   "#B8231A",
+   6.1,
+   "AA"
+  ],
+  [
+   "brand-coloured text on background",
+   "#B8231A",
+   "#EFEDE6",
+   5.4,
+   "AA"
+  ],
+  [
+   "danger text on background",
+   "#7D1D3F",
+   "#EFEDE6",
+   8.5,
+   "AAA"
+  ],
+  [
+   "success text on background",
+   "#2F6B4F",
+   "#EFEDE6",
+   5.4,
+   "AA"
+  ],
+  [
+   "warning text on background",
+   "#8A5A00",
+   "#EFEDE6",
+   5.1,
+   "AA"
+  ],
+  [
+   "text on the highlighter",
+   "#151412",
+   "#FFE680",
+   14.8,
+   "AAA"
+  ],
+  [
+   "text on the soft highlighter",
+   "#151412",
+   "#FFF2BD",
+   16.4,
+   "AAA"
+  ],
+  [
+   "text on the masthead",
+   "#F2EFE6",
+   "#151412",
+   16.0,
+   "AAA"
+  ],
+  [
+   "label on danger",
+   "#FFF9F0",
+   "#7D1D3F",
+   9.5,
+   "AAA"
+  ]
+ ],
+ "dark": [
+  [
+   "text on background",
+   "#ECE5D3",
+   "#0B1220",
+   14.9,
+   "AAA"
+  ],
+  [
+   "text on surface",
+   "#ECE5D3",
+   "#111A2B",
+   13.9,
+   "AAA"
+  ],
+  [
+   "muted text on background",
+   "#A3ABBB",
+   "#0B1220",
+   8.1,
+   "AAA"
+  ],
+  [
+   "muted text on surface",
+   "#A3ABBB",
+   "#111A2B",
+   7.5,
+   "AAA"
+  ],
+  [
+   "label on brand",
+   "#1A1203",
+   "#F2B544",
+   10.1,
+   "AAA"
+  ],
+  [
+   "brand-coloured text on background",
+   "#F2B544",
+   "#0B1220",
+   10.2,
+   "AAA"
+  ],
+  [
+   "danger text on background",
+   "#F08A7C",
+   "#0B1220",
+   7.7,
+   "AAA"
+  ],
+  [
+   "success text on background",
+   "#8FC48F",
+   "#0B1220",
+   9.3,
+   "AAA"
+  ],
+  [
+   "warning text on background",
+   "#E0B050",
+   "#0B1220",
+   9.4,
+   "AAA"
+  ],
+  [
+   "text on the highlighted pair",
+   "#ECE5D3",
+   "#5B4410",
+   7.3,
+   "AAA"
+  ],
+  [
+   "text on the soft highlight",
+   "#ECE5D3",
+   "#33290F",
+   11.4,
+   "AAA"
+  ]
+ ]
+}
