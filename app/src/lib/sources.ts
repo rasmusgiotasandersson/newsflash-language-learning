@@ -104,7 +104,40 @@ const franceinfo: Source = {
   },
 };
 
-export const SOURCES: Record<string, Source> = { de: tagesschau, fr: franceinfo };
+/**
+ * La Stampa (Turin): the cover feed, then the article page. Many stories are paid: for those the page holds
+ * a subscription frame instead of the text, so they are skipped, and "the n-th story" means the n-th story
+ * of the cover feed that arrives in full with at least four paragraphs.
+ */
+const lastampa: Source = {
+  name: 'La Stampa',
+  async fetch(index) {
+    const feed = new DOMParser().parseFromString(await getText('https://www.lastampa.it/rss/copertina.xml'), 'text/xml');
+    const urls = [...feed.querySelectorAll('item > link')].map((l) => clean(l.textContent ?? ''));
+    let found = -1;
+    for (const url of urls) {
+      let doc: Document;
+      try {
+        doc = new DOMParser().parseFromString(await getText(url), 'text/html');
+      } catch {
+        continue; // a page that does not answer is skipped, like a paid one
+      }
+      // The body's own paragraphs and subheadings; embedded "inline-article" cards are not part of the story.
+      const body: Paragraph[] = [...doc.querySelectorAll('#article-body .story__text > p, #article-body .story__text > h2, #article-body .story__text > h3')]
+        .map((el) => ({ kind: el.tagName === 'P' ? ('p' as const) : ('h' as const), text: clean(el.textContent ?? '') }))
+        .filter((p) => p.text.length > 1);
+      if (body.filter((p) => p.kind === 'p').length < 4) continue;
+      if (++found < index) continue;
+      const title = clean(doc.querySelector('h1')?.textContent ?? '');
+      const lead = clean(doc.querySelector('.detail-header__summary')?.textContent ?? '');
+      const paragraphs: Paragraph[] = [{ kind: 'h', text: title }, ...(lead ? [{ kind: 'lead' as const, text: lead }] : []), ...body];
+      return { source: this.name, url, title, paragraphs };
+    }
+    throw new Error(t('error.noMoreStories'));
+  },
+};
+
+export const SOURCES: Record<string, Source> = { de: tagesschau, fr: franceinfo, it: lastampa };
 
 export async function fetchTopStory(lang: string, index = 0): Promise<FetchedArticle> {
   const source = SOURCES[lang];

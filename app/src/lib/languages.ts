@@ -4,6 +4,7 @@ export const LANGUAGES: Record<string, string> = {
   sv: 'Swedish',
   de: 'German',
   fr: 'French',
+  it: 'Italian',
 };
 
 /**
@@ -14,6 +15,6 @@ export const LANGUAGES: Record<string, string> = {
 export const KNOWN = ['en', 'sv'];
 
 /** Languages that can be learned: those with a news source that allows direct fetching (see sources.ts). */
-export const LEARNABLE = ['de', 'fr'];
+export const LEARNABLE = ['de', 'fr', 'it'];
 
 export const languageName = (code: string) => LANGUAGES[code] ?? code;
