@@ -1,0 +1,23 @@
+# Prepare this project to be made public
+
+Scope: project
+
+## What this is about
+
+Rasmus asked on 2026-12-21 for this project to be made ready to publish, without publishing it: making it public stays his switch. He also decided that conversations leave every project's repository and stay on the computer, backed up to a private repository of their own (Hemvist core's [#53](https://github.com/rasmusgiotasandersson/hemvist-core/blob/main/plans/53-conversations-stay-local.md)).
+
+## What will change
+
+- The conversations leave the history: `transcripts/` is removed from every commit, after a backup bundle and a copy of the folder, and the private GitHub repository is force-pushed. The folder stays on this computer, ignored, and goes to its own private side repository.
+- A licence where there is none (MIT, as Rasmus's other public repositories), and a `## Working together` section in the root `AGENTS.md`, Rasmus as maintainer.
+- What this project needs besides (below, under Outcome).
+- A read-through of the tracked files for anything personal, listed for Rasmus to decide on.
+- Rasmus's decision in `DECISIONS.md`.
+
+## How it is checked
+
+No commit holds `transcripts/`; the working folder's files are unchanged; the project's own tests pass.
+
+## What needs deciding
+
+What the read-through finds, if anything.
