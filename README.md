@@ -1,14 +1,37 @@
-# Language learning
+# Foreign Desk
 
-Learn a language by reading the news in it. Each day the app fetches a top news story in the language you're learning and shows it side by side with a translation into a language you know. Hover over a word or phrase, or tap it on a phone, and the matching part of the translation lights up. Every word and expression you look up goes into a glossary, and flashcards with spaced repetition help them stick.
+**The news, in the language you are learning.**
 
-German (from Tagesschau) and French (from franceinfo) are available so far.
+Every day, Foreign Desk fetches a top story from a paper of record in the language you are learning and sets it beside a translation into one you know. Touch any word or phrase and the matching part of the other side lights up, with how it sounds. The words you look up, and only those, become your glossary, and flashcards with spaced repetition bring them back just before you would forget them. It is a way to read a country's news and see how the world looks from there, and to pick the language up while you do.
+
+*Foreign Desk* is the newspaper's name for the desk that handles news from abroad; here you are the one sitting at it. (A working name, and so is this look; see [brand/brand.md](brand/brand.md).)
+
+## Who it is for
+
+People past the first steps in a language who would rather read something real than drill a phrase book: the day's actual headline, with the help to get through it. It suits you if you want to follow German or French news and understand it, more than if you mainly want to hold a conversation. German (from Tagesschau) and French (from franceinfo) are there so far, translated into English or Swedish.
+
+## What makes it different
+
+- **You read the news, not a lesson.** One real top story a day, from a source of record, not a graded text written for learners.
+- **The match lights up.** Hover over a word or phrase (tap it on a phone) and the same part of the other side lights up. Phrases and idioms count as one piece, not word by word, because the translation comes with an explicit list of which passages correspond.
+- **How it sounds.** The word you touched shows how it is pronounced, in the phonetic alphabet, with a button to hear it, and its dictionary form. The whole article can be read aloud, with the sentence being read lit up.
+- **Your glossary writes itself.** Only what you look up goes in, with the sentence you met it in and every form you have seen (a tense, a case, a plural). The words you needed are the words you practise.
+- **Flashcards that know your pace.** Turn the card and say whether you got it, barely got it or did not. Common words come first, rare ones join as you go, and words from recent articles get a head start.
+- **No streaks, no scores, no owl.** An optional level test in Settings shows how much you know, whenever you want to know.
+
+## Yours, and nearly free
+
+It runs entirely in your browser: nothing to install from a store, no account, no server of ours. You bring a key for a language-model service ([OpenRouter](https://openrouter.ai/keys) gives access to many with one key), and reading two articles a day costs well under a dollar a month with the default model. Your key, glossary and practice history stay in your browser, and Export and Import in Settings move them to another device. Articles are fetched by your browser straight from the publisher, for you alone, and the project never copies, stores or serves article text.
+
+## Where it stands
+
+A hobby project, built by Rasmus Andersson with an AI agent. It works, in German and French, in English and Swedish. It is not yet published at a web address; until it is, you can run it yourself (below). Syncing between devices and a spreadsheet export of the glossary are planned, not built.
 
 ## Using it
 
 The app runs entirely in your browser. Nothing is installed from an app store, and there is no account.
 
-1. Open the app's web page.
+1. Open the app's web page, or run it yourself (see Developing).
 2. On a phone, add it to the home screen: in Safari, Share → Add to Home Screen; in Chrome, the ⋮ menu → Add to Home screen. On a laptop, Chrome and Edge offer to install it from the address bar.
 3. Get a key from [OpenRouter](https://openrouter.ai/keys), a service that gives access to many AI models with one key, and add some credit. Reading two articles a day costs well under a dollar a month with the default model.
 4. Paste the key into Settings, pick the language you're learning and the language to translate into. Click or tap the words you need help with while you read: those, and only those, go into your glossary and flashcards. The level test in Settings is an optional check of your progress.
