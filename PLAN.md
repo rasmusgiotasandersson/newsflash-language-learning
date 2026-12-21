@@ -6,6 +6,8 @@
 
 ## Next
 
+1. #13 Make adding a language easy to find: a new language such as Italian does not show in the picker until it is ticked in Settings (Rasmus). → [plan](plans/13-make-adding-a-language-easy-to-find.md)
+
 ## Waiting on
 
 - #3 Put the app on an Android phone: Rasmus decides where it is published [plan](plans/android-phone.md) → [plan](plans/3-put-the-app-on-an-android-phone-rasmus-decides-whe.md)
