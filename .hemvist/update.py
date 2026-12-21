@@ -151,7 +151,10 @@ def apply_update(root, new, old):
                 "then commit. To give up instead: git reset --hard HEAD")
     git("commit", "-q", "--no-verify", "-m", f"Update {CORE} to {short(new)} (from {short(old)})", cwd=root)
     print(f"Updated .hemvist/ to {short(new)}.", file=TALK)
-    finish(old, new, root)
+    # The new version's own finish step, so whatever it adds there takes effect now rather than one update later.
+    done = subprocess.run([sys.executable, str(root / CORE / "update.py"), "--finish", old, new], cwd=root, stdout=TALK)
+    if done.returncode:
+        finish(old, new, root)
 
 
 def finish(old, new, root):
