@@ -157,7 +157,7 @@ def apply_update(root, new, old):
 def finish(old, new, root):
     """What a core update changes outside .hemvist/, as one commit: the starter files new in the core's skeleton between
     two upstream commits that the project lacks (only new ones: a starter file the project once had and deleted stays
-    deleted), and the root AGENTS.md's preloaded copy of the core's rules."""
+    deleted), the root AGENTS.md's preloaded copy of the core's rules, and transcripts/ kept out of the repository."""
     skeleton = f"{CORE}/skeleton/"
     added = git("diff", "--name-only", "--diff-filter=A", old, new, "--", skeleton, cwd=root).split()
     copied = []
@@ -174,10 +174,17 @@ def finish(old, new, root):
         before = agents.read_bytes()
         subprocess.run([sys.executable, str(sync)], cwd=root, capture_output=True)
         synced = agents.read_bytes() != before
-    if not copied and not synced:
+    sys.path.insert(0, str(root / CORE / "scripts"))
+    try:
+        import transcripts
+        kept_out = transcripts.keep_out(root, commit=False)     # conversations stay on this computer, out of the repository
+    except Exception:  # noqa: BLE001 - an update never fails over this; the next one tries again
+        kept_out = False
+    if not copied and not synced and not kept_out:
         return
     git("add", "--", *copied, *(["AGENTS.md"] if synced else []), cwd=root)
-    parts = ([f"add the core's new starter files ({', '.join(copied)})"] if copied else []) + (["bring AGENTS.md's preload up to date"] if synced else [])
+    parts = ([f"add the core's new starter files ({', '.join(copied)})"] if copied else []) + (["bring AGENTS.md's preload up to date"] if synced else []) \
+        + (["keep transcripts/ out of the repository (conversations stay on this computer)"] if kept_out else [])
     message = " and ".join(parts)
     git("commit", "-q", "--no-verify", "-m", message[0].upper() + message[1:], cwd=root)
     print(message[0].upper() + message[1:] + ".", file=TALK)

@@ -3,6 +3,8 @@
     uv run .hemvist/contribute.py
 
     uv run .hemvist/contribute.py --patch DIR     the same, written as patch files in DIR instead of pushed
+    uv run .hemvist/contribute.py --project       send the project's own commits (everything but .hemvist/) to the project's
+                                                  origin, the maintainer's copy, instead of the core's to the upstream
 
 Your commits that touched .hemvist/ are applied, with their messages, to a new branch cut from the upstream's
 latest default branch. No particular host is needed. By default the branch is pushed:
@@ -11,6 +13,8 @@ latest default branch. No particular host is needed. By default the branch is pu
   - a GitLab upstream gets the branch and, with the GitLab CLI (`glab`) installed, a merge request;
   - a Codeberg, Gitea or Forgejo upstream gets the branch and, with `tea` installed, a pull request;
   - any other address, a folder on this computer included, gets the branch, to review and merge there.
+With --project the target is the project's origin (where its maintainer merges), its default branch is asked of it, and what
+is sent is every commit of yours not yet in that branch that leaves .hemvist/ alone; a commit mixing the two is refused.
 A host the address does not give away is named with HEMVIST_HOST=github|gitlab|forgejo|git.
 With --patch, nothing is pushed: DIR gets one patch file per commit (apply them with `git am`) and DESCRIPTION.md, the title
 and text for a pull request, an email or a chat message, so a contribution needs no account anywhere.
@@ -23,7 +27,7 @@ import tempfile
 import sys
 import time
 
-from lib import CORE, REMOTE, SOURCE_FILE, default_branch, die, ensure_remote, git, require_project, resolve, source_get
+from lib import CORE, REMOTE, SOURCE_FILE, default_branch, die, ensure_remote, git, git_ok, project_root, require_project, resolve, source_get
 
 
 def gh(*args):
@@ -102,39 +106,68 @@ def open_review(kind, url, branch, base, title, body, cwd):
 
 def main():
     patch_dir = None
+    project = False
     args = sys.argv[1:]
-    if args[:1] == ["--patch"]:
-        if len(args) != 2:
-            die("Usage: contribute.py [--patch DIR]")
-        patch_dir = args[1]
-    elif args:
-        die("Usage: contribute.py [--patch DIR]")
-    root = require_project()
-    if git("status", "--porcelain", "--", CORE, cwd=root).strip():
-        die("Commit your changes to .hemvist/ first.")
-    ensure_remote(root)
-    url = source_get("url", root)
-    base = os.environ.get("UPSTREAM_REF") or default_branch(root) or "master"
-    tip = resolve(base, root)
-    if not tip:
-        die(f"The upstream has no '{base}' branch.")
+    while args:
+        if args[0] == "--project":
+            project = True
+            args = args[1:]
+        elif args[0] == "--patch" and len(args) >= 2:
+            patch_dir = args[1]
+            args = args[2:]
+        else:
+            die("Usage: contribute.py [--project] [--patch DIR]")
+    if project:
+        root = project_root()
+        if not git_ok("remote", "get-url", "origin", cwd=root):
+            die("This project has no origin (the maintainer's copy) to send to. Use --patch DIR to write the changes as files instead.")
+        url = git("remote", "get-url", "origin", cwd=root).strip()
+        base = os.environ.get("PROJECT_REF") or default_branch(root, url) or "main"
+        if subprocess.run(["git", "fetch", "-q", "origin", base], cwd=root, capture_output=True).returncode:
+            die(f"Could not fetch '{base}' from {url}.")
+        tip = git("rev-parse", f"origin/{base}", cwd=root).strip()
+        scope = [".", f":(exclude){CORE}"]
+    else:
+        root = require_project()
+        if git("status", "--porcelain", "--", CORE, cwd=root).strip():
+            die("Commit your changes to .hemvist/ first.")
+        ensure_remote(root)
+        url = source_get("url", root)
+        base = os.environ.get("UPSTREAM_REF") or default_branch(root) or "master"
+        tip = resolve(base, root)
+        if not tip:
+            die(f"The upstream has no '{base}' branch.")
+        scope = [CORE, f":(exclude){SOURCE_FILE}"]
 
-    # What to send: commits that changed .hemvist/ (not updates), after the last contribution.
-    r = subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/{REMOTE}/contributed"], cwd=root, capture_output=True, text=True)
-    since = r.stdout.strip()
-    log = ["log", "--reverse", "--no-merges", "--format=%H", f"{since}..HEAD" if since else "HEAD", "--", CORE]
+    # What to send. Core mode: commits that changed .hemvist/ (not updates), after the last contribution. Project mode:
+    # commits not yet in the maintainer's branch that leave .hemvist/ alone; a commit that is only .hemvist/ travels by
+    # the core's own route.
+    if project:
+        log = ["log", "--reverse", "--no-merges", "--format=%H", f"{tip}..HEAD"]
+    else:
+        r = subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/{REMOTE}/contributed"], cwd=root, capture_output=True, text=True)
+        since = r.stdout.strip()
+        log = ["log", "--reverse", "--no-merges", "--format=%H", f"{since}..HEAD" if since else "HEAD", "--", CORE]
     commits = []
     for c in git(*log, cwd=root).split():
         files = git("diff-tree", "--root", "--no-commit-id", "--name-only", "-r", c, cwd=root).split("\n")
         files = [f for f in files if f]
-        if SOURCE_FILE in files:
-            continue
-        if any(not f.startswith(".hemvist/") for f in files):
-            die(f"Commit {git('log', '-1', '--format=%h %s', c, cwd=root).strip()} changes .hemvist/ and other files. "
-                f"Split it so the {CORE}/ part stands alone.")
+        inside = [f.startswith(".hemvist/") for f in files]
+        if project:
+            if all(inside):
+                continue
+            if any(inside):
+                die(f"Commit {git('log', '-1', '--format=%h %s', c, cwd=root).strip()} changes .hemvist/ and other files. "
+                    f"Split it so the project's files stand alone.")
+        else:
+            if SOURCE_FILE in files:
+                continue
+            if not all(inside):
+                die(f"Commit {git('log', '-1', '--format=%h %s', c, cwd=root).strip()} changes .hemvist/ and other files. "
+                    f"Split it so the {CORE}/ part stands alone.")
         commits.append(c)
     if not commits:
-        print("No new commits to .hemvist/ to send.")
+        print("No new commits to the project's files to send." if project else "No new commits to .hemvist/ to send.")
         return
 
     from datetime import datetime
@@ -144,7 +177,7 @@ def main():
     try:
         sent = 0
         for c in commits:
-            patch = subprocess.run(["git", "diff", "--binary", f"{c}^", c, "--", CORE, f":(exclude){SOURCE_FILE}"], cwd=root, capture_output=True).stdout
+            patch = subprocess.run(["git", "diff", "--binary", f"{c}^", c, "--", *scope], cwd=root, capture_output=True).stdout
             if subprocess.run(["git", "apply", "--3way", "--index"], cwd=wt, input=patch).returncode:
                 die(f"Commit {git('log', '-1', '--format=%h %s', c, cwd=root).strip()} does not apply to the upstream's latest version. "
                     "If it builds on an earlier contribution that is not merged yet, wait for that; otherwise run .hemvist/update.py, then try again.")
@@ -153,8 +186,9 @@ def main():
             git("commit", "-q", "--no-verify", "-C", c, cwd=wt)
             sent += 1
         if not sent:
-            git("update-ref", f"refs/{REMOTE}/contributed", "HEAD", cwd=root)
-            print("Everything is already in the upstream.")
+            if not project:
+                git("update-ref", f"refs/{REMOTE}/contributed", "HEAD", cwd=root)
+            print("Everything is already in the maintainer's branch." if project else "Everything is already in the upstream.")
             return
         kind = host_kind(url)
         if patch_dir:
@@ -184,7 +218,8 @@ def main():
             if kind in ("gitlab", "forgejo"):
                 title, body = describe(tip, wt)
                 open_review(kind, url, branch, base, title, body, root)
-        git("update-ref", f"refs/{REMOTE}/contributed", "HEAD", cwd=root)
+        if not project:
+            git("update-ref", f"refs/{REMOTE}/contributed", "HEAD", cwd=root)
     finally:
         subprocess.run(["git", "worktree", "remove", "--force", wt], cwd=root, capture_output=True)
         subprocess.run(["git", "branch", "-qD", branch], cwd=root, capture_output=True)

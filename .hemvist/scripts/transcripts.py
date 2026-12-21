@@ -3,14 +3,17 @@
 
     uv run .hemvist/scripts/transcripts.py name --title T --created MS [--taken FILE ...]   a free file name for a conversation
     uv run .hemvist/scripts/transcripts.py write --transcript FILE --person P --agent A     markdown from a conversation (JSON on stdin)
-    uv run .hemvist/scripts/transcripts.py commit --file FILE --title T [--detached]        commit one conversation, alone
+    uv run .hemvist/scripts/transcripts.py commit --file FILE --title T [--detached]        back up one conversation, alone
+    uv run .hemvist/scripts/transcripts.py backup [--url URL] [--create]                    make transcripts/ a private side repository
+    uv run .hemvist/scripts/transcripts.py backup-status                                    whether and where transcripts/ is backed up
     uv run .hemvist/scripts/transcripts.py keep-earlier-local                               leave earlier locally-kept transcripts out of git
     uv run .hemvist/scripts/transcripts.py import [--quiet-ms N]                            bring in Claude Code sessions (JSON on stdin)
 
 Each conversation lives in the project at transcripts/conversations/<date>-<title>.md, plain markdown anyone can read and
 search; the .json beside it is the state the desktop app shows and resumes it from. The markdown is written from the state and
-never read back. Both are committed, each conversation alone when it goes quiet, unless the project's own .gitignore keeps
-them out. Sessions Claude Code saves under ~/.claude/projects/ for the project's folder or one of its working copies, from the
+never read back. transcripts/ stays out of the project's repository: it is kept on this computer, and when it is a git
+repository of its own (the side repository `backup` makes, private, on the project's host) each conversation is committed
+there alone when it goes quiet, and pushed. Sessions Claude Code saves under ~/.claude/projects/ for the project's folder or one of its working copies, from the
 Claude app or a terminal, become conversations too (id "claudeapp-<session>", so a later import updates it in place); the
 sessions the desktop app's own chat started are already conversations and are left alone. The agent's thinking and tool results
 are left out: a transcript says who said what and what was done. Every command prints one line of JSON; a failure exits 1 with
@@ -22,6 +25,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import unicodedata
 from datetime import datetime
@@ -182,24 +186,159 @@ def keep_earlier_local(root):
     return kept
 
 
+SIDE = "transcripts"
+
+
+def side_repo(root):
+    """The side repository transcripts/ is when it has been backed up, or None: transcripts are never committed to the
+    project's own repository."""
+    side = Path(root) / SIDE
+    return side if (side / ".git").exists() else None
+
+
+def _push_later(side):
+    """Pushes the side repository in the background when it has a remote; a failed push is caught up by the next one."""
+    if _git(side, "remote", "get-url", "origin")[0] == 0:
+        subprocess.Popen(["git", "push", "-q", "origin", "HEAD"], cwd=side, start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def commit_transcript(root, file, title, detached=False):
-    """Commits one conversation, its transcript and its state, alone: other staged or changed files are left as they are,
-    and the pre-commit hook still runs. What git ignores stays uncommitted. Returns an error message, or None."""
-    files = [f for f in (file, state_file(file)) if (Path(root) / f).exists() and _git(root, "check-ignore", "-q", "--", f)[0] != 0]
-    if not files or not _git(root, "status", "--porcelain", "--", *files)[1].strip():
+    """Commits one conversation, its transcript and its state, alone, to the side repository when there is one, and pushes
+    it there; without one it stays on this computer, uncommitted. Returns an error message, or None."""
+    side = side_repo(root)
+    if not side:
+        return None
+    prefix = SIDE + "/"
+    files = [f[len(prefix):] for f in (file, state_file(file)) if f.startswith(prefix) and (Path(root) / f).exists()]
+    if not files or not _git(side, "status", "--porcelain", "--", *files)[1].strip():
         return None                                    # nothing new since the last commit
-    message = f"{'Add' if _git(root, 'cat-file', '-e', f'HEAD:{files[0]}')[0] else 'Update'} conversation: {title}"
+    message = f"{'Add' if _git(side, 'cat-file', '-e', f'HEAD:{files[0]}')[0] else 'Update'} conversation: {title}"
     if detached:
-        subprocess.Popen(["sh", "-c", 'git add -- "$@" && git commit -q -m "$HEMVIST_MESSAGE" -- "$@"', "sh", *files], cwd=root,
+        push = ' && { git remote get-url origin >/dev/null 2>&1 && git push -q origin HEAD || true; }'
+        subprocess.Popen(["sh", "-c", 'git add -- "$@" && git commit -q -m "$HEMVIST_MESSAGE" -- "$@"' + push, "sh", *files], cwd=side,
                          start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          env={**os.environ, "HEMVIST_MESSAGE": message})
         return None
-    _git(root, "add", "--", *files)
-    code, out = _git(root, "commit", "-q", "-m", message, "--", *files)
+    _git(side, "add", "--", *files)
+    code, out = _git(side, "commit", "-q", "-m", message, "--", *files)
     if code:
         lines = [l for l in out.strip().split("\n") if l]
         return (lines[-1] if lines else "git commit failed")[:200]
+    _push_later(side)
     return None
+
+
+def suggested_url(root):
+    """The side repository's address: the project's own origin with -private added to the repository's name, so it sits on
+    the same host and account. None when the project has no origin."""
+    code, url = _git(root, "remote", "get-url", "origin")
+    url = url.strip()
+    if code or not url:
+        return None
+    m = re.match(r"^(.*?)(\.git)?/*$", url)
+    return f"{m.group(1)}-private{m.group(2) or ''}"
+
+
+def _github_name(url):
+    m = re.match(r"^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+)/(.+?)(?:\.git)?/*$", url or "")
+    return f"{m.group(1)}/{m.group(2)}" if m else None
+
+
+def backup_status(root):
+    side = side_repo(root)
+    url = _git(side, "remote", "get-url", "origin")[1].strip() if side and _git(side, "remote", "get-url", "origin")[0] == 0 else None
+    pending = None
+    if side and url:
+        code, out = _git(side, "rev-list", "--count", "@{u}..HEAD")
+        pending = int(out.strip()) if code == 0 and out.strip().isdigit() else None
+    suggested = suggested_url(root)
+    return {"repo": bool(side), "url": url, "pending": pending, "suggested": suggested, "github": bool(_github_name(url or suggested))}
+
+
+IGNORE = "/transcripts/"
+
+
+def keep_out(root, commit=True):
+    """Makes the project's repository ignore transcripts/ and stop tracking what it tracked there (the files stay on disk).
+    With commit, that is committed alone, whatever else is staged; without, it is staged. The history keeps what was
+    committed before. Returns whether anything changed."""
+    root = Path(root)
+    ignored = _git(root, "check-ignore", "-q", "--no-index", "--", "transcripts/x")[0] == 0
+    tracked = bool(_git(root, "ls-files", "--", SIDE)[1].strip())
+    if ignored and not tracked:
+        return False
+    if not ignored:
+        gi = root / ".gitignore"
+        text = gi.read_text(encoding="utf-8") if gi.exists() else ""
+        gi.write_text(text + ("" if not text or text.endswith("\n") else "\n") + IGNORE + "\n", encoding="utf-8")
+
+    def git_with(env):
+        def g(*a):
+            r = subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True, env=env)
+            return r.returncode, r.stdout + r.stderr
+        return g
+
+    def change(g):
+        if not ignored:
+            g("add", "--", ".gitignore")
+        if tracked:
+            g("rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", SIDE)
+
+    if commit and _git(root, "rev-parse", "-q", "--verify", "HEAD")[0] == 0:
+        with tempfile.TemporaryDirectory() as tmp:          # a separate index, so nothing else staged rides along
+            g = git_with({**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")})
+            g("read-tree", "HEAD")
+            change(g)
+            code, out = g("commit", "-q", "--no-verify", "-m", "Keep transcripts/ out of the repository: conversations stay on this computer")
+            if code:
+                raise ValueError(out.strip().split("\n")[-1][:200])
+    change(git_with(None))                                 # the real index agrees with the commit
+    return True
+
+
+def backup(root, url=None, create=False):
+    """Makes transcripts/ a git repository of its own, commits what is in it, points it at its private repository (url, or
+    the suggested one) and pushes. With create, first makes that repository, private, on GitHub with gh. The project's
+    own repository is made to ignore transcripts/ first."""
+    root = Path(root)
+    keep_out(root)
+    side = root / SIDE
+    side.mkdir(exist_ok=True)
+    url = url or (backup_status(root)["url"]) or suggested_url(root)
+    if not url:
+        raise ValueError("no address: the project has no origin, so give --url")
+    created = False
+    if create:
+        name = _github_name(url)
+        if not name:
+            raise ValueError(f"--create makes the repository on GitHub only; create it on its host, then give --url ({url})")
+        r = subprocess.run(["gh", "repo", "create", name, "--private", "--description",
+                            f"Private material of {name.split('/')[1].removesuffix('-private')}: conversations and other transcripts"],
+                           capture_output=True, text=True)
+        if r.returncode and "already exists" not in (r.stdout + r.stderr) and "Name already exists" not in (r.stdout + r.stderr):
+            raise ValueError((r.stderr or r.stdout).strip().split("\n")[-1][:200] or "gh repo create failed")
+        created = r.returncode == 0
+    if not (side / ".git").exists():
+        code, out = _git(side, "init", "-q", "-b", "main")
+        if code:
+            raise ValueError(out.strip()[:200])
+    if _git(side, "remote", "get-url", "origin")[0] == 0:
+        _git(side, "remote", "set-url", "origin", url)
+    else:
+        _git(side, "remote", "add", "origin", url)
+    _git(side, "add", "-A")
+    if _git(side, "status", "--porcelain")[1].strip():
+        code, out = _git(side, "commit", "-q", "-m", "Back up what is in transcripts/")
+        if code:
+            raise ValueError(out.strip().split("\n")[-1][:200])
+    pushed = False
+    if _git(side, "rev-parse", "-q", "--verify", "HEAD")[0] == 0:
+        code, out = _git(side, "push", "-q", "-u", "origin", "HEAD")
+        if code:
+            raise ValueError(f"pushing to {url} failed: " + out.strip().split("\n")[-1][:200])
+        pushed = True
+    return {"url": url, "created": created, "pushed": pushed}
 
 
 # ── Claude Code sessions ─────────────────────────────────────────────────────────────────────────────────────────
@@ -354,6 +493,10 @@ def run(a):
         return {"written": write_transcript(root, c, a.person, a.agent)}
     if a.cmd == "commit":
         return {"failed": commit_transcript(root, a.file, a.title, a.detached)}   # null when it went through or there was nothing to commit
+    if a.cmd == "backup":
+        return backup(root, a.url, a.create)
+    if a.cmd == "backup-status":
+        return backup_status(root)
     if a.cmd == "keep-earlier-local":
         return {"kept": keep_earlier_local(root)}
     if a.cmd == "import":
@@ -379,6 +522,10 @@ def main(argv=None):
     c.add_argument("--file", required=True)
     c.add_argument("--title", required=True)
     c.add_argument("--detached", action="store_true")
+    b = sub.add_parser("backup")
+    b.add_argument("--url")
+    b.add_argument("--create", action="store_true")
+    sub.add_parser("backup-status")
     sub.add_parser("keep-earlier-local")
     i = sub.add_parser("import")
     i.add_argument("--quiet-ms", type=int, default=60000)

@@ -12,11 +12,18 @@ is a second folder of the same project, with its own branch. The routine steps a
 the rebase conflicts or the tests fail. The main branch only ever moves forward (a fast-forward), so its history stays
 a straight line. Moving it forward is a separate step (--merge) because the person decides what reaches it.
 
+Who may do the last step is the project's choice, written in the "Working together" section of its root AGENTS.md
+(read from the main branch): open and no approval needed means anyone, as before; named maintainers or an approval by
+someone other than the author mean only those people may --merge, and anyone else's finish pushes the branch to
+origin and says who has to say yes. The core cannot stop a person with write access to the repo, so this guards
+against a mistake by an agent, not against bypassing: real enforcement is the host's (protected branches).
+
 Claim the plan item on the main branch first (the core's rule), then start the working copy from that commit.
 Standard library only.
 """
 import argparse
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -118,6 +125,49 @@ def rebase(here, base):
     return r
 
 
+def working_together(root, base):
+    """The project's chosen way of adding work, from the Working together section of AGENTS.md on the main branch.
+    A line not filled in (a template with options still separated by '|') or no section at all means open."""
+    r = subprocess.run(["git", "show", f"{base}:AGENTS.md"], cwd=root, capture_output=True, text=True)
+    values = {}
+    for line in (r.stdout if r.returncode == 0 else "").splitlines():
+        m = re.match(r"^[-*]\s+`(Decides|Approval):`\s*(.*)$", line.strip())
+        if m:
+            values.setdefault(m.group(1), m.group(2).strip())
+
+    def names(text):
+        text = re.split(r"[.;(]|\s{2,}", text.split(":", 1)[1] if ":" in text else "")[0]
+        return [n.strip() for n in text.split(",") if n.strip()]
+
+    decides, approval = values.get("Decides", ""), values.get("Approval", "")
+    low = decides.lower()
+    maintainers = names(decides) if (low.startswith("maintainer") and " | " not in decides) else []
+    low = approval.lower()
+    named, other = [], False
+    if " | " not in approval:
+        if low.startswith("someone other than the author"):
+            other = True
+        elif low.startswith("named:"):
+            named = names(approval)
+    return {"maintainers": maintainers, "named": named, "other": other}
+
+
+def same_person(listed, user):
+    listed, user = listed.strip().lower(), user.strip().lower()
+    return bool(listed) and (listed == user or listed == user.split()[0])
+
+
+def may_merge(rules, user, authors):
+    """(allowed, who has to say yes). Maintainers and named approvers may merge; where approval must come from someone
+    other than the author, nobody may merge work only they wrote."""
+    approvers = rules["maintainers"] + rules["named"]
+    if approvers and not any(same_person(a, user) for a in approvers):
+        return False, " or ".join(approvers)
+    if rules["other"] and authors and all(same_person(user, a) for a in authors):
+        return False, "someone other than the author, " + user
+    return True, ""
+
+
 def finish(args):
     for d in ("rebase-merge", "rebase-apply"):
         if (Path(git("rev-parse", "--git-path", d).strip())).exists():
@@ -145,6 +195,18 @@ def finish(args):
             return 3
     ahead = git("rev-list", "--count", f"{base}..HEAD", cwd=here).strip()
     print(f"{branch} is rebased onto {base} ({ahead} commit(s) ahead) and its tests pass.")
+    rules = working_together(root, base)
+    user = git("config", "user.name", cwd=here).strip()
+    authors = {a for a in git("log", "--format=%an", f"{base}..HEAD", cwd=here).splitlines() if a}
+    allowed, who = may_merge(rules, user, authors)
+    if not allowed:
+        pushed = subprocess.run(["git", "push", "-u", "origin", branch], cwd=here, capture_output=True, text=True)
+        print(f"{branch} is ready for {who} to say yes, and "
+              + ("pushed to origin." if pushed.returncode == 0 else "not pushed (no origin to push to, or it refused): hand the branch over another way."))
+        if args.merge:
+            print(f"Not merged: this project's Working together section says it needs {who}. They run: uv run .hemvist/scripts/task.py finish --merge")
+            return 4
+        return 0
     if not args.merge:
         print("Not merged: the person decides what reaches the main branch. To merge: uv run .hemvist/scripts/task.py finish --merge")
         return 0

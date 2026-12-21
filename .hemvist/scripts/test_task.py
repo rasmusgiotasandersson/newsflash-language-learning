@@ -157,6 +157,64 @@ class TestTask(unittest.TestCase):
         self.assertEqual(r.returncode, 3)
         self.assertFalse((self.root / "b.txt").exists())
 
+    def working_together(self, decides, approval="none"):
+        (self.root / "AGENTS.md").write_text(
+            f"# AGENTS.md\n\n## Working together\n\n- `Visibility:` public\n- `Decides:` {decides}\n- `Approval:` {approval}\n")
+        self.commit("working together")
+
+    def work(self, name="x"):
+        self.run_task("start", name)
+        wc = self.root / ".worktrees" / name
+        (wc / "b.txt").write_text("b\n")
+        (wc / (name + ".txt")).write_text("x\n")
+        self.commit("work", wc)
+        return wc
+
+    def test_a_maintainer_mode_stops_anyone_else_merging_and_hands_the_branch_over(self):
+        origin = Path(self.tmp.name).resolve() / "origin.git"
+        sh("git", "init", "-q", "--bare", "-b", "main", str(origin), cwd=self.root)
+        sh("git", "remote", "add", "origin", str(origin), cwd=self.root)
+        self.working_together("maintainer: Dana")
+        wc = self.work()
+        r = self.run_task("finish", "--merge", cwd=wc)
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertIn("Dana", r.stdout)
+        self.assertFalse((self.root / "b.txt").exists())
+        self.assertIn("task/x", sh("git", "branch", "--list", cwd=origin).stdout)
+        r = self.run_task("finish", cwd=wc)       # without --merge it is a hand-over, not a failure
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("ready for Dana", r.stdout)
+
+    def test_a_named_maintainer_merges_and_a_first_name_is_enough(self):
+        sh("git", "config", "user.name", "Dana Lind", cwd=self.root)
+        self.working_together("maintainers: Rasmus, Dana")
+        r = self.run_task("finish", "--merge", cwd=self.work())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue((self.root / "b.txt").exists())
+
+    def test_approval_by_someone_other_than_the_author(self):
+        self.working_together("open (anyone merges)", "someone other than the author")
+        wc = self.work()
+        r = self.run_task("finish", "--merge", cwd=wc)
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        sh("git", "config", "user.name", "Dana", cwd=self.root)      # someone else runs the last step
+        r = self.run_task("finish", "--merge", cwd=wc)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue((self.root / "b.txt").exists())
+
+    def test_named_approvers_only(self):
+        self.working_together("open", "named: Dana")
+        self.assertEqual(self.run_task("finish", "--merge", cwd=self.work()).returncode, 4)
+
+    def test_open_without_approval_and_unfilled_sections_let_anyone_merge(self):
+        for decides, approval in (("open", "none beyond the rule above: the agent merges"),
+                                  ("open (anyone) | maintainer: NAME", "none | someone other than the author | named: NAME")):
+            self.working_together(decides, approval)
+            name = "w" + str(abs(hash(decides)))
+            r = self.run_task("finish", "--merge", cwd=self.work(name))
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.run_task("drop", name)
+
 
 if __name__ == "__main__":
     unittest.main()

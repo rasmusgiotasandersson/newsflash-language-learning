@@ -101,28 +101,63 @@ class TestFiles(Base):
         self.assertEqual(T.transcript_name(self.root, "Hello, world!", AT), "transcripts/conversations/2026-12-11-hello-world-2.md")
         self.assertEqual(T.transcript_name(self.root, "Hello, world!", AT, {"transcripts/conversations/2026-12-11-hello-world-2.md"}), "transcripts/conversations/2026-12-11-hello-world-3.md")
 
-    def test_committed_alone_and_only_when_something_changed(self):
+    def test_never_committed_to_the_project_only_to_its_side_repository(self):
         f = "transcripts/conversations/2026-12-11-a.md"
         (self.root / T.FOLDER).mkdir(parents=True)
         (self.root / f).write_text("# A\n")
         (self.root / f.replace(".md", ".json")).write_text("{}")
-        (self.root / "other.md").write_text("x")
-        self.git("add", "other.md")
-        self.assertIsNone(T.commit_transcript(self.root, f, "A"))
-        self.assertEqual(self.git("log", "-1", "--format=%s", "--name-only"), "Add conversation: A\n\n" + f.replace(".md", ".json") + "\n" + f + "\n")
-        self.assertEqual(self.git("status", "--porcelain"), "A  other.md\n")        # what else was staged stays staged
         before = self.git("rev-parse", "HEAD")
         self.assertIsNone(T.commit_transcript(self.root, f, "A"))
-        self.assertEqual(self.git("rev-parse", "HEAD"), before)                    # nothing new: no commit
+        self.assertEqual(self.git("rev-parse", "HEAD"), before)                    # no side repository: stays on this computer
+        bare = Path(self.tmp.name) / "proj-private.git"
+        sh("git", "init", "-q", "--bare", str(bare), cwd=self.root)
+        self.assertEqual(T.backup(self.root, url=str(bare)), {"url": str(bare), "created": False, "pushed": True})
+        side = lambda *a: sh("git", *a, cwd=self.root / "transcripts").stdout
+        self.assertEqual(side("ls-files"), "conversations/2026-12-11-a.json\nconversations/2026-12-11-a.md\n")
+        self.assertEqual(sh("git", "--git-dir", str(bare), "log", "-1", "--format=%s", "main", cwd=self.root).stdout, "Back up what is in transcripts/\n")
+        self.assertEqual(self.git("ls-files"), ".gitignore\n")                     # the project only learned to ignore it
+        self.assertEqual(self.git("status", "--porcelain"), "")
         with open(self.root / f, "a") as h:
             h.write("more\n")
-        T.commit_transcript(self.root, f, "A")
-        self.assertEqual(self.git("log", "-1", "--format=%s"), "Update conversation: A\n")
-        g = "transcripts/conversations/2026-12-11-b.md"
-        (self.root / g).write_text("# B\n")
-        (self.root / ".gitignore").write_text("/transcripts/conversations/*-b.*\n")
-        T.commit_transcript(self.root, g, "B")
-        self.assertEqual(self.git("log", "-1", "--format=%s"), "Update conversation: A\n")
+        (self.root / "other.md").write_text("x")
+        self.assertIsNone(T.commit_transcript(self.root, f, "A"))
+        self.assertEqual(side("log", "-1", "--format=%s", "--name-only"), "Update conversation: A\n\nconversations/2026-12-11-a.md\n")
+        self.assertEqual(self.git("status", "--porcelain"), "?? other.md\n")       # the project is left alone
+        head = side("rev-parse", "HEAD")
+        self.assertIsNone(T.commit_transcript(self.root, f, "A"))
+        self.assertEqual(side("rev-parse", "HEAD"), head)                          # nothing new: no commit
+        s = T.backup_status(self.root)
+        self.assertEqual((s["repo"], s["url"]), (True, str(bare)))
+
+    def test_side_repository_named_after_the_project_on_the_same_host(self):
+        self.assertIsNone(T.suggested_url(self.root))
+        self.git("remote", "add", "origin", "https://github.com/someone/proj.git")
+        self.assertEqual(T.suggested_url(self.root), "https://github.com/someone/proj-private.git")
+        self.git("remote", "set-url", "origin", "git@gitlab.com:someone/proj")
+        self.assertEqual(T.suggested_url(self.root), "git@gitlab.com:someone/proj-private")
+        self.assertEqual(T._github_name("git@github.com:someone/proj-private.git"), "someone/proj-private")
+        self.assertIsNone(T._github_name("git@gitlab.com:someone/proj-private"))
+        with self.assertRaises(ValueError):
+            T.backup(self.root, create=True)                                         # creating is GitHub's only
+
+    def test_a_project_that_tracked_transcripts_stops(self):
+        f = "transcripts/conversations/2026-12-11-a.md"
+        (self.root / T.FOLDER).mkdir(parents=True)
+        (self.root / f).write_text("# A\n")
+        (self.root / ".gitignore").write_text(".DS_Store")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "tracked")
+        (self.root / "other.md").write_text("x")
+        self.git("add", "other.md")
+        self.assertTrue(T.keep_out(self.root))
+        self.assertEqual(self.git("show", "--name-only", "--format=", "HEAD"), ".gitignore\n" + f + "\n")   # alone: other.md stays staged
+        self.git("rm", "-q", "--cached", "other.md")
+        (self.root / "other.md").unlink()
+        self.assertEqual(self.git("ls-files"), ".gitignore\n")
+        self.assertEqual((self.root / ".gitignore").read_text(), ".DS_Store\n/transcripts/\n")
+        self.assertTrue((self.root / f).exists())                                  # still on disk
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertFalse(T.keep_out(self.root))                                    # once
 
     def test_earlier_local_transcripts_stay_out_each_by_name(self):
         (self.root / T.FOLDER).mkdir(parents=True)
@@ -167,7 +202,7 @@ class TestImport(Base):
         self.assertEqual(T.import_sessions(self.root, seen, home)[0], [])            # unchanged files are not read again
         self.assertIn("Hello", next((self.root / T.FOLDER).glob("*my-session.md")).read_text())
         self.assertIn("Claude", next((self.root / T.FOLDER).glob("*my-session.md")).read_text())
-        self.assertEqual(self.git("log", "-1", "--format=%s").split(":")[0], "Add conversation")   # quiet long ago, so committed
+        self.assertEqual(self.git("log", "-1", "--format=%s"), "start\n")         # quiet long ago, but no side repository: not committed
         # a session Hemvist itself holds is skipped; one in a working copy counts; a sibling folder alike in name does not
         own = {"id": "x", "session": "zzz", "agent": "claude", "title": "t", "created": 1, "updated": 1, "items": [{"t": "user", "text": "hi"}]}
         T.save_state(self.root, own)
@@ -190,8 +225,14 @@ class TestCommandLine(Base):
         c = {"id": "x", "agent": "a", "title": "Hi there", "created": AT, "updated": AT, "items": [{"t": "user", "text": "hello"}]}
         self.assertTrue(self.run_t("write", "--transcript", name, "--person", "R", "--agent", "A", input=json.dumps(c))["written"])
         self.assertFalse(self.run_t("write", "--transcript", name, "--person", "R", "--agent", "A", input=json.dumps(c))["written"])
+        bare = Path(self.tmp.name) / "side.git"
+        sh("git", "init", "-q", "--bare", str(bare), cwd=self.root)
+        self.assertEqual(self.run_t("backup-status")["repo"], False)
+        self.assertTrue(self.run_t("backup", "--url", str(bare))["pushed"])
+        c["items"].append({"t": "user", "text": "again"})
+        self.assertTrue(self.run_t("write", "--transcript", name, "--person", "R", "--agent", "A", input=json.dumps(c))["written"])
         self.assertIsNone(self.run_t("commit", "--file", name, "--title", "Hi there")["failed"])
-        self.assertEqual(self.git("log", "-1", "--format=%s"), "Add conversation: Hi there\n")
+        self.assertEqual(sh("git", "log", "-1", "--format=%s", cwd=self.root / "transcripts").stdout, "Update conversation: Hi there\n")
 
 
 if __name__ == "__main__":

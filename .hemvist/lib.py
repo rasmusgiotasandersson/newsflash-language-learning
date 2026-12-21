@@ -70,9 +70,9 @@ def ensure_remote(root):
     git("fetch", "-q", REMOTE, cwd=root)
 
 
-def default_branch(root):
-    """The branch the upstream's host serves by default (main, master or anything else), or None when it cannot be asked."""
-    r = subprocess.run(["git", "ls-remote", "--symref", source_get("url", root), "HEAD"], cwd=root, capture_output=True, text=True)
+def default_branch(root, url=None):
+    """The branch the upstream's host (or the given address's) serves by default (main, master or anything else), or None when it cannot be asked."""
+    r = subprocess.run(["git", "ls-remote", "--symref", url or source_get("url", root), "HEAD"], cwd=root, capture_output=True, text=True)
     m = re.search(r"ref: refs/heads/(\S+)\s+HEAD", r.stdout) if r.returncode == 0 else None
     return m.group(1) if m else None
 
