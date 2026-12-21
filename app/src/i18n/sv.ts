@@ -1,7 +1,7 @@
 import type { Dictionary } from '.';
 
 export const sv: Dictionary = {
-  brand: 'Språkinlärning',
+  brand: 'Newsflash',
   'header.learning': 'Språk du lär dig',
   'header.known': 'Språk att översätta till',
   'tab.read': 'Läs',

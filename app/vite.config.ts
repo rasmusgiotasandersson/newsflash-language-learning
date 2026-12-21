@@ -19,11 +19,11 @@ export default defineConfig(({ command }) => ({
       workbox: { navigateFallbackDenylist: [/guide\.html$/] },
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Language learning',
-        short_name: 'Language',
+        name: 'Newsflash Language Learning',
+        short_name: 'Newsflash',
         description: 'Learn a language by reading the news in it, side by side with a translation.',
-        theme_color: '#faf8f4',
-        background_color: '#faf8f4',
+        theme_color: '#EFEDE6',
+        background_color: '#EFEDE6',
         display: 'standalone',
         start_url: '.',
         icons: [

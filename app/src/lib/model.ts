@@ -124,7 +124,7 @@ async function completeOpenRouter({ system, user, maxTokens = 16000, signal, onT
         Authorization: `Bearer ${key}`,
         'Content-Type': 'application/json',
         'HTTP-Referer': location.origin,
-        'X-Title': 'Language learning',
+        'X-Title': 'Newsflash Language Learning',
       },
       body: JSON.stringify({
         model,

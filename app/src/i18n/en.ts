@@ -4,7 +4,7 @@
  * needs them. {name} is filled in from a value.
  */
 export const en = {
-  brand: 'Language learning',
+  brand: 'Newsflash',
   'header.learning': 'Language you are learning',
   'header.known': 'Language to translate into',
   'tab.read': 'Read',
