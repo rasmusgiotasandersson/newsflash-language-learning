@@ -127,6 +127,15 @@ export function SettingsView({ settings, ready, onPlacement }: { settings: Setti
             spent: '$' + settings.spend.toFixed(3),
           })}
         </p>
+        <p className="muted small">
+          {tx('settings.keyGuide', {
+            link: (
+              <a href="guide.html" target="_blank" rel="noreferrer">
+                {t('settings.keyGuideLink')}
+              </a>
+            ),
+          })}
+        </p>
         <label>
           {t('settings.model')}
           <select value={custom ? 'custom' : settings.model} onChange={(e) => e.target.value !== 'custom' && updateSettings({ model: e.target.value })}>

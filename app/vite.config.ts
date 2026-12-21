@@ -15,6 +15,8 @@ export default defineConfig(({ command }) => ({
     benchServer(),
     VitePWA({
       registerType: 'autoUpdate',
+      // The guide is a page of its own, not a route of the app.
+      workbox: { navigateFallbackDenylist: [/guide\.html$/] },
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Language learning',

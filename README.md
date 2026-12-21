@@ -25,7 +25,7 @@ It runs entirely in your browser: nothing to install from a store, no account, n
 
 ## Get it running
 
-Step by step, for people who have never done this: [INSTALL.md](INSTALL.md). It includes how to get the AI key the app needs. Newsflash is free and open source.
+Once the page is published, open it and start: nothing to install, no account. It needs a key for an AI service, and the guide on the page ([app/public/guide.html](app/public/guide.html)) walks through getting one. To run your own copy, step by step for people who have never done it: [INSTALL.md](INSTALL.md). Newsflash is free and open source.
 
 ## Where it stands
 

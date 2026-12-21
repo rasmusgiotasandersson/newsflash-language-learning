@@ -15,3 +15,7 @@ Rasmus, 2026-12-21: people should not have to build the app to use it. Newsflash
 ## How it is checked
 
 Typecheck, tests, a production build containing `guide.html` at a relative path.
+
+## Outcome
+
+Done 2026-12-21, except publishing itself. The Pages workflow is committed; `app/public/guide.html` carries the usage guide and the OpenRouter walkthrough (with the no-affiliation statement) and is linked from Settings in English and Swedish; the service worker no longer answers `guide.html` with the app; the README's "Get it running" points to the page and INSTALL.md. Typecheck, tests and a production build pass; not seen in a running browser. Waiting on Rasmus: the repository must be public with Pages set to GitHub Actions. The README says "once the page is published" until there is an address.

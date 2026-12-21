@@ -119,6 +119,8 @@ export const en = {
   'settings.opus': 'Opus: best, slowest (recommended)',
   'settings.sonnet': 'Sonnet: sometimes leaves paragraphs out',
   'settings.haiku': 'Haiku: fastest, weaker outside English',
+  'settings.keyGuide': 'Step by step, and what OpenRouter is: {link}.',
+  'settings.keyGuideLink': 'the guide',
   'settings.key': 'Key',
   'settings.keyNote': 'Get one at {link}. It is stored only in this browser. Spent so far through this app: {spent}.',
   'settings.recommended': 'recommended',

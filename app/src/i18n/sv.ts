@@ -116,6 +116,8 @@ export const sv: Dictionary = {
   'settings.opus': 'Opus: bäst, långsammast (rekommenderas)',
   'settings.sonnet': 'Sonnet: hoppar ibland över stycken',
   'settings.haiku': 'Haiku: snabbast, svagare utanför engelska',
+  'settings.keyGuide': 'Steg för steg, och vad OpenRouter är: {link}.',
+  'settings.keyGuideLink': 'guiden',
   'settings.key': 'Nyckel',
   'settings.keyNote': 'Skaffa en på {link}. Den sparas bara i den här webbläsaren. Spenderat hittills via appen: {spent}.',
   'settings.recommended': 'rekommenderas',
