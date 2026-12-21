@@ -3,7 +3,6 @@
 ## Now
 
 - #2 Test the app privately on an Android phone, over a cable: Rasmus [plan](plans/android-phone.md) → [plan](plans/2-test-the-app-privately-on-an-android-phone-over-a.md)
-- #7 Design run: a pitch for the README, a brand identity and a name, drafted for Rasmus to react to (agent). → [plan](plans/7-design-run-and-readme-pitch.md)
 
 ## Next
 
