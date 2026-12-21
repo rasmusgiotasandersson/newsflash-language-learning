@@ -8,12 +8,12 @@ Node.js is a free program that runs the app. Go to [nodejs.org](https://nodejs.o
 
 ## 2. Download the app
 
-Open [github.com/rasmusgiotasandersson/language-learning](https://github.com/rasmusgiotasandersson/language-learning), choose the green **Code** button, then **Download ZIP**. Unzip it; you get a folder called `language-learning-main`. Put it somewhere you will find it, such as Documents.
+Open [github.com/rasmusgiotasandersson/newsflash-language-learning](https://github.com/rasmusgiotasandersson/newsflash-language-learning), choose the green **Code** button, then **Download ZIP**. Unzip it; you get a folder called `newsflash-language-learning-main`. Put it somewhere you will find it, such as Documents.
 
 ## 3. Start it
 
 1. Open a terminal. On a Mac: press Cmd+Space, type *Terminal*, press Enter. On Windows: press the Windows key, type *PowerShell*, press Enter.
-2. Type `cd ` (with a space after it), drag the `language-learning-main` folder into the terminal window, and press Enter.
+2. Type `cd ` (with a space after it), drag the `newsflash-language-learning-main` folder into the terminal window, and press Enter.
 3. Run these commands one at a time, pressing Enter after each. `npm install` and `npm run build` take a minute or two:
 
 ```bash
@@ -49,4 +49,4 @@ Your key, glossary and practice history stay in your browser. To move them to an
 - The page does not load: check the terminal for an error, and that you opened the exact address it printed.
 - Translations fail: check that the key is pasted without spaces, and that your OpenRouter account has credit.
 
-If you are stuck, [open an issue](https://github.com/rasmusgiotasandersson/language-learning/issues) and say which step.
+If you are stuck, [open an issue](https://github.com/rasmusgiotasandersson/newsflash-language-learning/issues) and say which step.
