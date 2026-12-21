@@ -1,4 +1,4 @@
-# Foreign Desk News Reader
+# Foreign Desk Language Learning
 
 **The news, in the language you are learning.**
 

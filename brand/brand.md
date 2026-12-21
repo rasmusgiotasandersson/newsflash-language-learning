@@ -94,7 +94,7 @@ Screening, December 2026: GitHub names and npm packages looked up by script, the
 
 Not yet changed anywhere in the product: the app is still called language-learning, and its storage and manifest names are unchanged.
 
-**How the name is used** (Rasmus, 2026-12-21): the logo and the app's own screens say only *Foreign Desk*; the app store listing and the GitHub title say *Foreign Desk News Reader*, so a newcomer sees what it is and people who know it can still find it. The descriptor is a proposal.
+**How the name is used** (Rasmus, 2026-12-21): the logo and the app's own screens say only *Foreign Desk*; the app store listing and the GitHub title say *Foreign Desk Language Learning*, so a newcomer sees what it is and people who know it can still find it. The descriptor is a proposal.
 
 ## Decisions for Rasmus
 
