@@ -9,6 +9,15 @@ Rules that apply to this project only and add to the kit's. Keep process in `.he
 - Write the project's documents for any reader of the app. The owner's own languages, media habits and other personal details are context for the agent and stay out of them.
 - Build and settle each feature for the languages the owner can check before extending it to others. Any step that widens what a request covers, such as more languages, sources or platforms, is the owner's call: ask before taking it, and say what it would cost to build and to keep up.
 
+## Working together
+
+How the people on this repository add work and who reads what first. To change any of it, edit the lines below or ask an agent to.
+
+- `Visibility:` private for now; public once Rasmus publishes it
+- `Decides:` maintainer: Rasmus
+- `Approval:` none
+- `Also read before it goes out:` anything personal or about private projects (Rasmus, in chat)
+
 <!-- BEGIN GENERATED AGENT CONTEXT -->
 ## Preloaded project context
 ### .hemvist/AGENTS.md
