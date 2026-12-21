@@ -29,7 +29,7 @@ Once the page is published, open it and start: nothing to install, no account. I
 
 ## Where it stands
 
-A hobby project, built by Rasmus Andersson with an AI agent. It works, in German and French, in English and Swedish. It is not yet published at a web address; until it is, you can run it yourself (below). Syncing between devices and a spreadsheet export of the glossary are planned, not built.
+A hobby project, built by Rasmus Andersson with an AI agent. It works, in German, French and Italian, in English and Swedish. It is not yet published at a web address; until it is, you can run it yourself (below). Syncing between devices and a spreadsheet export of the glossary are planned, not built.
 
 ## Using it
 
