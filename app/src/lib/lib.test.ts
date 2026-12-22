@@ -36,6 +36,13 @@ describe('tokenize', () => {
     expect(numbered(t)).toContain('an{9}. Die{10}');
   });
 
+  it('keeps spaced thousands and decimals whole, so a description stays on its own number', () => {
+    const t = tokenize('autour de 1\u202f000 euros, à 3,1 milliards en 2026 150 fois', 'fr');
+    expect(t.filter((w) => w.n).map((w) => w.t)).toEqual(['autour', 'de', '1\u202f000', 'euros', 'à', '3,1', 'milliards', 'en', '2026', '150', 'fois']);
+    expect(resolveWords(parseRefs('3,1{6}'), t).words).toEqual([6]);
+    expect(resolveWords(parseRefs('1 000{2}'), t).words).toEqual([3]);
+  });
+
   it('keeps a percent sign with its number, with or without a space', () => {
     const t = tokenize('de 55% à 72\u00a0% en 2026.', 'fr');
     expect(numbered(t)).toBe('de{1} 55%{2} à{3} 72\u00a0%{4} en{5} 2026{6}.');

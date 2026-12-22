@@ -56,8 +56,9 @@ export interface ParaAnalysis {
 }
 
 /**
- * Splits a paragraph into words (numbered) and the spaces and punctuation between them. A percent or per mille
- * sign belongs to its number, with or without a space, since it is read with it.
+ * Splits a paragraph into words (numbered) and the spaces and punctuation between them. A number stays one word
+ * with spaces between its thousands, as in "1 000", and a percent or per mille sign belongs to its number, with
+ * or without a space, since it is read with it.
  */
 export function tokenize(text: string, lang: string): WordToken[] {
   const segs = [...new Intl.Segmenter(lang, { granularity: 'word' }).segment(text)];
@@ -70,6 +71,11 @@ export function tokenize(text: string, lang: string): WordToken[] {
       continue;
     }
     let t = s.segment;
+    if (/^\p{N}{1,3}$/u.test(t)) {
+      while (/^[ \u00a0\u2009\u202f]$/.test(segs[i + 1]?.segment ?? '') && /^\p{N}{3}([.,]\p{N}+)?$/u.test(segs[i + 2]?.segment ?? '')) {
+        t += segs[++i].segment + segs[++i].segment;
+      }
+    }
     const sign = /^\s+$/.test(segs[i + 1]?.segment ?? '') ? i + 2 : i + 1;
     if (/\p{N}$/u.test(t) && /^[%‰]$/.test(segs[sign]?.segment ?? '')) {
       while (i < sign) t += segs[++i].segment;
@@ -101,7 +107,7 @@ export function normalizeTarget(line: string): string {
       i % 2
         ? part
         : part
-            .replace(/([\p{L}\p{M}\p{N}'’%‰-]+)\{([\d,\s]+)\}/gu, (_, word: string, n: string) => `[${word}|${n}]`)
+            .replace(/(\p{N}[\p{N}.,]*(?:\s*[%‰])?(?=\{)|[\p{L}\p{M}\p{N}'’%‰-]+)\{([\d,\s]+)\}/gu, (_, word: string, n: string) => `[${word}|${n}]`)
             // Whatever numbering is left over is never shown.
             .replace(/\{[\d,\s]*\}?|\}/g, ''),
     )
@@ -114,9 +120,15 @@ export interface WordRef {
   word?: string;
 }
 
+/**
+ * A copied word and its number. A number is read whole, with its decimals, spaced thousands and percent sign:
+ * only its last digits would point at another word.
+ */
+const COPIED = /(\p{N}(?:[\p{N}.,]|\s(?=\p{N}{3}(?!\p{N})))*(?:\s*[%‰])?(?=\{)|[\p{L}\p{M}\p{N}'’]+)\{(\d+)\}/gu;
+
 /** Reads "ersten{10} Wahlgang{11}", or the older "10,11". */
 export function parseRefs(field: string): WordRef[] {
-  const copied = [...field.matchAll(/(\p{N}[\p{N}.,]*\s*[%‰]|[\p{L}\p{M}\p{N}'’]+)\{(\d+)\}/gu)].map((m) => ({ n: Number(m[2]), word: m[1] }));
+  const copied = [...field.matchAll(COPIED)].map((m) => ({ n: Number(m[2]), word: m[1] }));
   const refs = copied.length ? copied : field.split(',').map((s) => ({ n: Number(s.trim()) }));
   return refs.filter((r) => Number.isFinite(r.n) && r.n > 0);
 }
