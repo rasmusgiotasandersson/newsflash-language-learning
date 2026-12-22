@@ -42,7 +42,7 @@ words|lemma|part of speech|meaning|frequency|lemma pronunciation|pronunciation i
 - A unit is one word, or several words that together mean something their parts don't: an idiom, a fixed expression, a phrasal or reflexive verb, a separable verb, a compound tense, a name of several words. Its words may be apart in the sentence, as in tritt{4} ... an{8}.
 - lemma: the dictionary form in ${S}. Verbs in the infinitive (separable verbs joined), nouns in the singular with their definite article if ${S} has grammatical gender, expressions in their canonical form. For a number written in digits, the lemma is the number written out in ${S} words as it is read aloud here, in the form the sentence needs (an ordinal, a year, an inflected form).
 - part of speech: noun, verb, adj, adv, prep, conj, pron, det, num, expr, or name (people, places, organisations).
-- meaning: a short ${T} gloss of the meaning in this context, dictionary style.
+- meaning: a short ${T} gloss of the meaning in this context, dictionary style. For a number written in digits, the meaning is the number written out in ${T} words as your translation is read aloud at that place, which may be another form than ${S} uses (an ordinal where ${S} has a cardinal, as in a date).
 - frequency: your estimate of how common the lemma is in general ${S}, on the Zipf scale from 1 (very rare) to 7 (the most common words), with one decimal.
 - lemma pronunciation: the lemma's standard pronunciation in IPA, between slashes, as a dictionary gives it.
 - pronunciation in the text: the unit's words as they stand in the text, in IPA between slashes, in the order they appear.
