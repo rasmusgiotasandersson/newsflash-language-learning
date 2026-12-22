@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-22** · Done · #17 Keep a number whole, so 1 000 and 3,1 get their own reading (Rasmus). → [plan](plans/17-keep-numbers-whole.md)
 - **2026-12-22** · Done · #16 Read the percent sign with its number, so 55% is heard as percent too (Rasmus). → [plan](plans/16-percent-sign-read-with-the-number.md)
 - **2026-12-22** · Done · #15 Gloss a number as it is read in the translated sentence (a date as an ordinal in Swedish) (Rasmus). → [plan](plans/15-gloss-numbers-as-they-read.md)
 - **2026-12-21** · Done · #14 Apply the Broadsheet identity to the app. → [plan](plans/14-apply-the-broadsheet-identity-to-the-app.md)
