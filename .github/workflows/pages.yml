@@ -1,12 +1,10 @@
 # Builds the web app and publishes it to GitHub Pages on every push to main.
-# Enable once in the repository: Settings → Pages → Source: GitHub Actions.
-# While the repository is private, Pages is not available, so this runs only when started by hand.
-# When the repository is public and Pages is on, restore the push trigger:
-#   push:
-#     branches: [main]
+# Pages is set to deploy from GitHub Actions (Settings, Pages, Source: GitHub Actions).
 name: Deploy app to GitHub Pages
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

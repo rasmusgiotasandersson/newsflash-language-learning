@@ -25,7 +25,7 @@ It runs entirely in your browser: nothing to install from a store, no account, n
 
 ## Get it running
 
-Once the page is published, open it and start: nothing to install, no account. It needs a key for an AI service, and the guide on the page ([app/public/guide.html](app/public/guide.html)) walks through getting one. To run your own copy, step by step for people who have never done it: [INSTALL.md](INSTALL.md). Newsflash is free and open source.
+[Open Newsflash](https://rasmusgiotasandersson.github.io/newsflash-language-learning/) and start: nothing to install, no account. It needs a key for an AI service, and the guide on the page ([app/public/guide.html](app/public/guide.html)) walks through getting one. To run your own copy, step by step for people who have never done it: [INSTALL.md](INSTALL.md). Newsflash is free and open source. Questions or ideas: [open an issue](https://github.com/rasmusgiotasandersson/newsflash-language-learning/issues/new) or write to me on [LinkedIn](https://www.linkedin.com/in/rasmusanderssongbg/).
 
 ## Where it stands
 
