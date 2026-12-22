@@ -3,6 +3,7 @@
 ## Now
 
 - #2 Test the app privately on an Android phone, over a cable: Rasmus [plan](plans/android-phone.md) → [plan](plans/2-test-the-app-privately-on-an-android-phone-over-a.md)
+- #17 Keep a number whole, so 1 000 and 3,1 get their own reading (Rasmus). → [plan](plans/17-keep-numbers-whole.md)
 
 ## Next
 
