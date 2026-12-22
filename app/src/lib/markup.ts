@@ -55,12 +55,28 @@ export interface ParaAnalysis {
   partial?: boolean;
 }
 
-/** Splits a paragraph into words (numbered) and the spaces and punctuation between them. */
+/**
+ * Splits a paragraph into words (numbered) and the spaces and punctuation between them. A percent or per mille
+ * sign belongs to its number, with or without a space, since it is read with it.
+ */
 export function tokenize(text: string, lang: string): WordToken[] {
+  const segs = [...new Intl.Segmenter(lang, { granularity: 'word' }).segment(text)];
+  const out: WordToken[] = [];
   let n = 0;
-  return [...new Intl.Segmenter(lang, { granularity: 'word' }).segment(text)].map((s) =>
-    s.isWordLike ? { t: s.segment, n: ++n } : { t: s.segment },
-  );
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    if (!s.isWordLike) {
+      out.push({ t: s.segment });
+      continue;
+    }
+    let t = s.segment;
+    const sign = /^\s+$/.test(segs[i + 1]?.segment ?? '') ? i + 2 : i + 1;
+    if (/\p{N}$/u.test(t) && /^[%‰]$/.test(segs[sign]?.segment ?? '')) {
+      while (i < sign) t += segs[++i].segment;
+    }
+    out.push({ t, n: ++n });
+  }
+  return out;
 }
 
 /** The paragraph as sent to the model: "Der{1} Landtag{2} ...". */
@@ -85,7 +101,7 @@ export function normalizeTarget(line: string): string {
       i % 2
         ? part
         : part
-            .replace(/([\p{L}\p{M}\p{N}'’-]+)\{([\d,\s]+)\}/gu, (_, word: string, n: string) => `[${word}|${n}]`)
+            .replace(/([\p{L}\p{M}\p{N}'’%‰-]+)\{([\d,\s]+)\}/gu, (_, word: string, n: string) => `[${word}|${n}]`)
             // Whatever numbering is left over is never shown.
             .replace(/\{[\d,\s]*\}?|\}/g, ''),
     )
@@ -100,7 +116,7 @@ export interface WordRef {
 
 /** Reads "ersten{10} Wahlgang{11}", or the older "10,11". */
 export function parseRefs(field: string): WordRef[] {
-  const copied = [...field.matchAll(/([\p{L}\p{M}\p{N}'’]+)\{(\d+)\}/gu)].map((m) => ({ n: Number(m[2]), word: m[1] }));
+  const copied = [...field.matchAll(/(\p{N}[\p{N}.,]*\s*[%‰]|[\p{L}\p{M}\p{N}'’]+)\{(\d+)\}/gu)].map((m) => ({ n: Number(m[2]), word: m[1] }));
   const refs = copied.length ? copied : field.split(',').map((s) => ({ n: Number(s.trim()) }));
   return refs.filter((r) => Number.isFinite(r.n) && r.n > 0);
 }
@@ -156,7 +172,8 @@ export function parseGlossLine(line: string): { refs: WordRef[]; gloss: GlossLin
   };
 }
 
-const fold = (s: string) => s.normalize('NFC').toLocaleLowerCase();
+// Spaces are dropped: a model may copy "55 %" without its space, or with another kind of space.
+const fold = (s: string) => s.normalize('NFC').replace(/\s/g, '').toLocaleLowerCase();
 
 /**
  * Checks each word number of a G line against the paragraph. When the number points at a different word

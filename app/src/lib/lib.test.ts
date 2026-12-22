@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addForm, initialStatus, unitItem } from './glossary';
 import { unlookedKeys, type Item } from './db';
-import { contextOf, formOf, numbered, parseGlossLine, parseResponse, renderingOf, srcText, tokenize } from './markup';
+import { contextOf, formOf, numbered, parseGlossLine, parseRefs, parseResponse, renderingOf, resolveWords, srcText, tokenize } from './markup';
 import { parseWords, Staircase, TRIALS } from './placement';
 import { sentences } from './speech';
 import { parseGrammar, parseNumbers, parsePronunciations } from './pronunciation';
@@ -34,6 +34,12 @@ describe('tokenize', () => {
     const t = tokenize(TEXT, 'de');
     expect(numbered(t).startsWith('Für{1} die{2} AfD{3} tritt{4}')).toBe(true);
     expect(numbered(t)).toContain('an{9}. Die{10}');
+  });
+
+  it('keeps a percent sign with its number, with or without a space', () => {
+    const t = tokenize('de 55% à 72\u00a0% en 2026.', 'fr');
+    expect(numbered(t)).toBe('de{1} 55%{2} à{3} 72\u00a0%{4} en{5} 2026{6}.');
+    expect(resolveWords(parseRefs('72 %{3}'), t).words).toEqual([4]);
   });
 });
 
