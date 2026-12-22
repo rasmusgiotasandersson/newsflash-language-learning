@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-22** · Done · #15 Gloss a number as it is read in the translated sentence (a date as an ordinal in Swedish) (Rasmus). → [plan](plans/15-gloss-numbers-as-they-read.md)
 - **2026-12-21** · Done · #14 Apply the Broadsheet identity to the app. → [plan](plans/14-apply-the-broadsheet-identity-to-the-app.md)
 - **2026-12-21** · Done · #11 Add Italian: Rasmus decides the source (a first check of the options is in the plan). → [plan](plans/11-add-italian.md)
 - **2026-12-21** · Done · #12 Publish Newsflash as a web page, with a guide page that includes how to get an OpenRouter key (Rasmus, agent). → [plan](plans/12-publish-as-a-web-page-with-a-guide.md)
