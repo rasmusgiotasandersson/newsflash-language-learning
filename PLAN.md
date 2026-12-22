@@ -3,6 +3,7 @@
 ## Now
 
 - #2 Test the app privately on an Android phone, over a cable: Rasmus [plan](plans/android-phone.md) → [plan](plans/2-test-the-app-privately-on-an-android-phone-over-a.md)
+- #15 Gloss a number as it is read in the translated sentence (a date as an ordinal in Swedish) (Rasmus). → [plan](plans/15-gloss-numbers-as-they-read.md)
 
 ## Next
 
